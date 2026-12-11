@@ -6,6 +6,7 @@
 // Nothing outside the prefix is ever read, written, listed, or deleted.
 import fs from "fs";
 import {
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   ListObjectsV2Command,
@@ -39,15 +40,24 @@ function isMissing(error) {
   );
 }
 
-function createS3Remote({
+// Some S3-compatible services, or their access policies, refuse
+// multi-object deletes while allowing single deletes.
+function refusesBatchDelete(error) {
+  const status = error?.$metadata?.httpStatusCode;
+  return (
+    [403, 405, 501].includes(status) ||
+    ["AccessDenied", "NotImplemented", "MethodNotAllowed"].includes(error?.name)
+  );
+}
+
+export function createS3Remote({
   bucket,
   prefix,
   region,
   endpoint,
   forcePathStyle,
   maxConcurrency,
-}) {
-  const client = new S3Client({
+  client = new S3Client({
     region,
     endpoint,
     forcePathStyle,
@@ -57,9 +67,60 @@ function createS3Remote({
     // Plain requests work with every S3-compatible service.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
-  });
+  }),
+}) {
   const limit = createLimiter(maxConcurrency);
   const key = (name) => `${prefix}/${name}`;
+  let batchDeletes = true;
+
+  async function deleteInBatches(names) {
+    const gone = [];
+    for (let offset = 0; offset < names.length; offset += 1000) {
+      const batch = names.slice(offset, offset + 1000);
+      const result = await limit(() =>
+        client.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            Delete: {
+              Objects: batch.map((name) => ({ Key: key(`chunks/${name}`) })),
+              Quiet: true,
+            },
+          })
+        )
+      );
+      const failed = new Set((result.Errors || []).map((error) => error.Key));
+      gone.push(...batch.filter((name) => !failed.has(key(`chunks/${name}`))));
+    }
+    return gone;
+  }
+
+  // Objects that fail to delete are left for the next sync, unless none
+  // could be deleted at all, which is reported.
+  async function deleteOneByOne(names) {
+    const failures = [];
+    const results = await Promise.all(
+      names.map((name) =>
+        limit(() =>
+          client.send(
+            new DeleteObjectCommand({
+              Bucket: bucket,
+              Key: key(`chunks/${name}`),
+            })
+          )
+        ).then(
+          () => name,
+          (error) => {
+            if (isMissing(error)) return name;
+            failures.push(error);
+            return null;
+          }
+        )
+      )
+    );
+    const gone = results.filter(Boolean);
+    if (names.length && !gone.length) throw failures[0];
+    return gone;
+  }
   const chunkName = (uploadId, index) => `chunks/${uploadId}/${index}`;
   const snapshotName = "db/transfer.sqlite3.gz";
 
@@ -91,28 +152,21 @@ function createS3Remote({
     },
 
     // Deletes chunk objects named "<uploadId>/<index>", up to 1,000 per
-    // request. Returns the names that are gone (deleted or already absent).
+    // request, or one at a time where the service refuses batch deletes.
+    // Returns the names that are gone (deleted or already absent).
     async deleteChunks(names) {
-      const gone = [];
-      for (let offset = 0; offset < names.length; offset += 1000) {
-        const batch = names.slice(offset, offset + 1000);
-        const result = await limit(() =>
-          client.send(
-            new DeleteObjectsCommand({
-              Bucket: bucket,
-              Delete: {
-                Objects: batch.map((name) => ({ Key: key(`chunks/${name}`) })),
-                Quiet: true,
-              },
-            })
-          )
-        );
-        const failed = new Set((result.Errors || []).map((error) => error.Key));
-        gone.push(
-          ...batch.filter((name) => !failed.has(key(`chunks/${name}`)))
-        );
+      if (batchDeletes) {
+        try {
+          return await deleteInBatches(names);
+        } catch (error) {
+          if (!refusesBatchDelete(error)) throw error;
+          batchDeletes = false;
+          console.warn(
+            `S3 refused a multi-object delete (${error.name}); deleting objects one at a time`
+          );
+        }
       }
-      return gone;
+      return deleteOneByOne(names);
     },
 
     // Yields every chunk object under the prefix: { name, uploadId, index,

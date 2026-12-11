@@ -3,12 +3,19 @@
 //
 //   docker compose --profile s3 up -d s3
 //   docker compose run --rm -e S3_TEST_ENDPOINT=http://s3:8333 api npm test
+//
+// To check another service, name an existing bucket and a key prefix to
+// work under; credentials come from AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY:
+//
+//   S3_TEST_ENDPOINT=https://s3.example.com S3_TEST_BUCKET=team \
+//   S3_TEST_PREFIX=transfer/_smoke node --test test/s3Storage.integration.test.js
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import test from "node:test";
 import {
   CreateBucketCommand,
+  DeleteObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
@@ -18,8 +25,16 @@ import { diskUsage, startServer } from "./support/server.js";
 
 const endpoint = process.env.S3_TEST_ENDPOINT;
 const skip = endpoint ? false : "set S3_TEST_ENDPOINT to run S3 storage tests";
-const BUCKET = "transfer-test";
-const credentials = { accessKeyId: "test", secretAccessKey: "test-secret" };
+const existingBucket = process.env.S3_TEST_BUCKET;
+const BUCKET = existingBucket || "transfer-test";
+// Every object the tests write is under this prefix.
+const ROOT = (process.env.S3_TEST_PREFIX || "runs").replace(/^\/+|\/+$/g, "");
+const credentials = existingBucket
+  ? {
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+      secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+    }
+  : { accessKeyId: "test", secretAccessKey: "test-secret" };
 const s3 = endpoint
   ? new S3Client({
       endpoint,
@@ -31,7 +46,15 @@ const s3 = endpoint
     })
   : null;
 
-test.after(() => s3?.destroy());
+// In someone else's bucket, remove everything this run wrote.
+test.after(async () => {
+  if (s3 && existingBucket) {
+    for (const key of await keys(`${ROOT}/`)) {
+      await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
+    }
+  }
+  s3?.destroy();
+});
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const basic = (sessionId, password) =>
@@ -126,14 +149,20 @@ test.before(async () => {
   await waitFor(
     async () => {
       try {
-        await s3
-          .send(new CreateBucketCommand({ Bucket: BUCKET }))
-          .catch((error) => {
-            if (!/BucketAlready(OwnedByYou|Exists)/.test(error.name))
-              throw error;
-          });
+        if (!existingBucket) {
+          await s3
+            .send(new CreateBucketCommand({ Bucket: BUCKET }))
+            .catch((error) => {
+              if (!/BucketAlready(OwnedByYou|Exists)/.test(error.name))
+                throw error;
+            });
+        }
         await s3.send(
-          new PutObjectCommand({ Bucket: BUCKET, Key: "ready", Body: "x" })
+          new PutObjectCommand({
+            Bucket: BUCKET,
+            Key: `${ROOT}/ready`,
+            Body: "x",
+          })
         );
         return true;
       } catch {
@@ -149,7 +178,7 @@ test(
   "files reach S3 as chunks under the prefix and survive a lost disk",
   { skip },
   async (t) => {
-    const prefix = `runs/${crypto.randomUUID()}/transfer`;
+    const prefix = `${ROOT}/${crypto.randomUUID()}/transfer`;
     const auth = basic("s3-session", "s3-password-123");
     // Objects outside the prefix, or not ours inside it, are never touched.
     await s3.send(
@@ -239,7 +268,7 @@ test(
   "local disk stays under its limit for a file larger than the limit",
   { skip },
   async (t) => {
-    const prefix = `runs/${crypto.randomUUID()}/transfer`;
+    const prefix = `${ROOT}/${crypto.randomUUID()}/transfer`;
     const limit = 4 * 1024 * 1024;
     const server = await s3Server(prefix, {
       LOCAL_DISK_LIMIT_BYTES: String(limit),
@@ -287,7 +316,7 @@ test(
   "expired files and orphaned objects are removed from S3",
   { skip },
   async (t) => {
-    const prefix = `runs/${crypto.randomUUID()}/transfer`;
+    const prefix = `${ROOT}/${crypto.randomUUID()}/transfer`;
     const orphan = `${prefix}/chunks/${crypto.randomUUID()}/0`;
     await s3.send(
       new PutObjectCommand({ Bucket: BUCKET, Key: orphan, Body: "stale" })
@@ -321,7 +350,7 @@ test(
 );
 
 test("a clean shutdown syncs before exiting", { skip }, async (t) => {
-  const prefix = `runs/${crypto.randomUUID()}/transfer`;
+  const prefix = `${ROOT}/${crypto.randomUUID()}/transfer`;
   const auth = basic("graceful", "graceful-password");
   let server = await s3Server(prefix, { S3_SYNC_INTERVAL_SECONDS: "3600" });
   t.after(() => server.close());
@@ -353,7 +382,7 @@ test(
     const { deriveSessionKeys, roomIdForSession } = await import(
       "../src/crypto/keys.js"
     );
-    const prefix = `runs/${crypto.randomUUID()}/transfer`;
+    const prefix = `${ROOT}/${crypto.randomUUID()}/transfer`;
     const limit = 4 * 1024 * 1024;
     const server = await s3Server(prefix, {
       LOCAL_DISK_LIMIT_BYTES: String(limit),
