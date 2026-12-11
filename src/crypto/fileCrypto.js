@@ -92,12 +92,19 @@ export async function decryptChunk(key, encrypted, chunk) {
   );
 }
 
-// Reads a ciphertext stream and yields each decrypted plaintext chunk in order.
-export async function* decryptStream(reader, file, key) {
+// Reads a ciphertext stream and yields each decrypted plaintext chunk in
+// order. A resumed or ranged download passes the chunks it covers: the
+// stream starts at chunk `firstIndex` and ends before `endIndex`.
+export async function* decryptStream(
+  reader,
+  file,
+  key,
+  { firstIndex = 0, endIndex = file.totalChunks } = {}
+) {
   const encryptedChunkBytes = file.chunkSize + CHUNK_OVERHEAD_BYTES;
   let buffered = [];
   let bufferedBytes = 0;
-  let index = 0;
+  let index = firstIndex;
 
   const take = () => {
     const joined = concatBytes(...buffered);
@@ -108,7 +115,7 @@ export async function* decryptStream(reader, file, key) {
     return chunk;
   };
 
-  while (index < file.totalChunks) {
+  while (index < endIndex) {
     while (bufferedBytes < encryptedChunkBytes) {
       const { done, value } = await reader.read();
       if (done) throw new Error("The encrypted file ended early");

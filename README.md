@@ -1,5 +1,7 @@
 # Transfer
 
+<p><img src="./docs/images/logo.svg" alt="Transfer, end-to-end encrypted" width="340"></p>
+
 A self-hosted, account-free space for moving files, images, and notes between
 your devices. Every session is protected by a password, and everything is
 encrypted in the browser before upload: the server stores only ciphertext and
@@ -154,13 +156,34 @@ curl "${AUTH[@]}" -F "file=@./example.pdf" -F "name=release-notes.pdf" "$BASE_UR
 # Read the decrypted history
 curl "${AUTH[@]}" "$BASE_URL/sessions/$TRANSFER_SESSION/history"
 
-# Download a file (images open inline unless ?download=1)
-curl "${AUTH[@]}" -OJ "$BASE_URL/attachments/FILE_ID"
+# Download a file (images open inline unless ?download=1); -C - resumes
+curl "${AUTH[@]}" -OJ -C - "$BASE_URL/attachments/FILE_ID"
 
 # Delete one message and its file, or everything in the session
 curl "${AUTH[@]}" -X DELETE "$BASE_URL/sessions/$TRANSFER_SESSION/messages/MESSAGE_ID"
 curl "${AUTH[@]}" -X DELETE "$BASE_URL/sessions/$TRANSFER_SESSION/history"
 ```
+
+`POST /file` sends a file in one request, which is fine up to a few gigabytes
+on a reliable network. For anything larger, use the resumable upload API, which
+continues from the last whole chunk after a failure.
+[`scripts/upload-resumable.sh`](./scripts/upload-resumable.sh) wraps it and
+retries until the upload is done:
+
+```sh
+export TRANSFER_URL="$BASE_URL" TRANSFER_PASSWORD
+scripts/upload-resumable.sh ./disk-image.iso      # prints the upload ID; rerun to resume
+
+# The underlying API
+curl "${AUTH[@]}" -H "Content-Type: application/json" \
+  -d '{"name":"disk-image.iso","size":10737418240}' "$BASE_URL/uploads"   # -> uploadId
+curl "${AUTH[@]}" "$BASE_URL/uploads/UPLOAD_ID"                           # -> offset
+tail -c +$((OFFSET + 1)) disk-image.iso | curl "${AUTH[@]}" -X PATCH \
+  -H "Upload-Offset: $OFFSET" -T - "$BASE_URL/uploads/UPLOAD_ID"
+```
+
+Downloads support HTTP `Range` requests, so `curl -C -` and download managers
+resume interrupted downloads.
 
 Sending text or a file to a session that doesn't exist yet creates it with
 that password (at least 8 characters). Responses:
@@ -213,6 +236,32 @@ printf '%s' "$TRANSFER_SESSION:$TRANSFER_PASSWORD" | base64 | tr -d '\n'
 
 Use the command-line API for files larger than 10 MiB.
 
+## Large files
+
+Transfer is built for files of 10 GB and more; the soak tests move a 10 GiB
+file through both the browser and the command-line API, with local and S3
+storage (see [Development](#development)).
+
+- **Browser uploads** are split into 4 MiB chunks, encrypted, and sent three
+  at a time. A dropped network pauses the upload, which retries for up to 10
+  minutes before giving up. If the page closes, picking the same file again in
+  the same session resumes from the chunks the server already has (the session
+  shows which uploads didn't finish). Resume works for sessions remembered on
+  this device, since resuming needs the file's key.
+- **Browser downloads** stream to disk through a service worker in Chromium
+  browsers and Firefox, and survive dropped connections by continuing from the
+  next chunk. Safari and iOS decrypt in memory, which limits downloads to what
+  the device can hold.
+- **Command-line transfers** use the resumable upload API and `Range`
+  downloads described above.
+- **Server resources** stay flat regardless of file size: about 200 MB of
+  memory in the soak tests, and with S3 storage, local disk stays under
+  `LOCAL_DISK_LIMIT_BYTES` even for files larger than the limit.
+- **Limits.** A file can have up to 100,000 chunks (about 390 GiB at the default
+  chunk size). Behind a reverse proxy, allow request bodies of at least 16 MiB,
+  and disable request timeouts and buffering for `/file` and `/uploads` (nginx:
+  `proxy_request_buffering off; proxy_read_timeout 1h;`).
+
 ## Downloads and previews
 
 Downloads are decrypted in the browser. Where supported (the end-to-end suite
@@ -228,30 +277,90 @@ Transfer keeps the newest 100 items in each session for up to three days. Idle
 empty sessions are deleted after the same period; a device that remembers the
 session re-creates it with the same password the next time it opens.
 
+Files are stored as their encrypted chunks (4 MiB each, padded), never merged
+into one file; downloads stream the chunks in order. There are two storage
+backends.
+
+### Local storage (default)
+
+Everything lives in `DATA_DIR`:
+
 | Path                    | Contents                                                      |
 | ----------------------- | ------------------------------------------------------------- |
 | `data/transfer.sqlite3` | Sessions (salt, KDF settings, token hash), encrypted messages |
-| `data/blobs/`           | Completed encrypted files                                     |
-| `data/uploads/`         | Encrypted chunks of in-progress uploads                       |
+| `data/chunks/`          | Encrypted file chunks, one directory per file                 |
+
+### S3 storage
+
+With `STORAGE_BACKEND=s3`, S3 holds the durable copy and `DATA_DIR` becomes a
+bounded scratch space. It is meant for one server instance whose local disk may
+be lost.
+
+- **Prefix.** `S3_PREFIX` is required, and every object lives under it:
+  `<prefix>/chunks/<file>/<index>` for chunks and
+  `<prefix>/db/transfer.sqlite3.gz` for the database snapshot. Nothing outside
+  the prefix is read, written, listed, or deleted.
+- **Batched writes.** New chunks are written to local disk. Every
+  `S3_SYNC_INTERVAL_SECONDS` (15 minutes by default), chunks of finished files
+  are copied to S3 and then, if anything changed, a compressed database snapshot
+  is uploaded. If the disk fails, at most one interval of activity is lost
+  (well within a 1-hour recovery point objective). Files deleted before their
+  sync never reach S3, and interrupted uploads stay local until they finish or
+  expire.
+- **Bounded local disk.** Chunks, the database, and writes in progress stay
+  under `LOCAL_DISK_LIMIT_BYTES` (5 GiB). When usage passes 90%, chunks already
+  in S3 are evicted, least recently used first, down to 75%. If that isn't
+  enough, unsynced chunks (including those of uploads still in progress) are
+  copied to S3 early so they can be evicted. A file larger than the limit
+  still uploads; a write that can't get space within 30 seconds gets `503`
+  with `Retry-After`, which the browser retries.
+- **Reads.** Chunks are read from local disk when present; otherwise from S3,
+  and kept locally if there is room.
+- **Deletion.** Deleting or expiring a message, clearing a session, or
+  abandoning an upload removes its chunks locally at once and from S3 at the
+  next sync, with batched `DeleteObjects` calls. A daily sweep also deletes any
+  chunk object under the prefix that the database doesn't reference, such as
+  those uploaded after the snapshot a restore came from.
+- **Recovery.** If `DATA_DIR` has no database at startup, the latest snapshot is
+  restored from S3. A clean shutdown (`SIGTERM`) syncs first, so restarts lose
+  nothing; give it time, for example `docker stop --time 60`.
+- **Load.** At most `S3_MAX_CONCURRENCY` S3 requests run at once. Each chunk is
+  one `PUT`; there are no multipart uploads or merge steps.
+
+Credentials come from the standard AWS sources (`AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY`, a profile, or an instance role). The bucket must exist.
+The credentials need `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and
+`s3:ListBucket` for the prefix. S3-compatible services work with
+`S3_ENDPOINT` (and usually `S3_FORCE_PATH_STYLE=true`).
 
 ## Configuration
 
-| Variable                          |    Default | Purpose                                                            |
-| --------------------------------- | ---------: | ------------------------------------------------------------------ |
-| `PORT`                            |     `6611` | HTTP server port                                                   |
-| `DATA_DIR`                        |     `data` | Database and file storage directory                                |
-| `TRUST_PROXY`                     |    `false` | Proxies to trust for client addresses: hop count (`1`) or list     |
-| `ALLOWED_ORIGINS`                 |          — | Extra origins allowed to call the browser API (comma-separated)    |
-| `MESSAGE_RETENTION_COUNT`         |      `100` | Items kept per session                                             |
-| `MESSAGE_RETENTION_SECONDS`       |   `259200` | Maximum item age, and idle time before an empty session is deleted |
-| `MESSAGE_PRUNE_INTERVAL_SECONDS`  |       `60` | Retention sweep interval                                           |
-| `UPLOAD_CHUNK_SIZE_BYTES`         |  `4194304` | Chunk size for large files                                         |
-| `UPLOAD_MAX_CHUNK_SIZE_BYTES`     | `16777216` | Largest chunk the server accepts                                   |
-| `UPLOAD_CONCURRENCY`              |        `3` | Parallel chunk uploads per file                                    |
-| `UPLOAD_STALE_TTL_SECONDS`        |   `259200` | Age at which abandoned upload chunks are deleted                   |
-| `UPLOAD_CLEANUP_INTERVAL_SECONDS` |     `3600` | Stale-upload sweep interval                                        |
-| `AUTH_MAX_FAILURES`               |     `1000` | Wrong-password attempts allowed per client and session             |
-| `AUTH_FAILURE_WINDOW_SECONDS`     |       `60` | Window for counting wrong-password attempts                        |
+| Variable                          |      Default | Purpose                                                            |
+| --------------------------------- | -----------: | ------------------------------------------------------------------ |
+| `PORT`                            |       `6611` | HTTP server port                                                   |
+| `DATA_DIR`                        |       `data` | Database and file storage directory                                |
+| `TRUST_PROXY`                     |      `false` | Proxies to trust for client addresses: hop count (`1`) or list     |
+| `ALLOWED_ORIGINS`                 |            — | Extra origins allowed to call the browser API (comma-separated)    |
+| `MESSAGE_RETENTION_COUNT`         |        `100` | Items kept per session                                             |
+| `MESSAGE_RETENTION_SECONDS`       |     `259200` | Maximum item age, and idle time before an empty session is deleted |
+| `MESSAGE_PRUNE_INTERVAL_SECONDS`  |         `60` | Retention sweep interval                                           |
+| `UPLOAD_CHUNK_SIZE_BYTES`         |    `4194304` | Chunk size for large files                                         |
+| `UPLOAD_MAX_CHUNK_SIZE_BYTES`     |   `16777216` | Largest chunk the server accepts                                   |
+| `UPLOAD_CONCURRENCY`              |          `3` | Parallel chunk uploads per file                                    |
+| `UPLOAD_STALE_TTL_SECONDS`        |     `259200` | Age at which abandoned upload chunks are deleted                   |
+| `UPLOAD_CLEANUP_INTERVAL_SECONDS` |       `3600` | Stale-upload sweep interval                                        |
+| `AUTH_MAX_FAILURES`               |       `1000` | Wrong-password attempts allowed per client and session             |
+| `AUTH_FAILURE_WINDOW_SECONDS`     |         `60` | Window for counting wrong-password attempts                        |
+| `STORAGE_BACKEND`                 |      `local` | `local`, or `s3` for S3 storage                                    |
+| `S3_BUCKET`                       |            — | Bucket for S3 storage (required with `s3`)                         |
+| `S3_PREFIX`                       |            — | Path within the bucket for all objects (required with `s3`)        |
+| `S3_REGION`                       |  `us-east-1` | Bucket region (or `AWS_REGION`)                                    |
+| `S3_ENDPOINT`                     |            — | Endpoint of an S3-compatible service                               |
+| `S3_FORCE_PATH_STYLE`             |      `false` | Use path-style requests (`true` for most S3-compatible services)   |
+| `S3_SYNC_INTERVAL_SECONDS`        |        `900` | How often chunks and the database snapshot are synced to S3        |
+| `S3_MAX_CONCURRENCY`              |          `4` | Concurrent S3 requests                                             |
+| `S3_RECONCILE_INTERVAL_SECONDS`   |      `86400` | How often unreferenced objects under the prefix are swept          |
+| `LOCAL_DISK_LIMIT_BYTES`          | `5368709120` | Local disk budget with S3 storage, including the database          |
 
 ## Development
 
@@ -269,6 +378,38 @@ docker compose --profile e2e up --build --exit-code-from e2e e2e
 
 # Stop, and delete the development database and files
 docker compose down -v
+```
+
+Soak tests move very large files through the real stack. They need a machine
+with room to spare (about 40 GB of disk for a 10 GiB file) and podman or
+Docker; `scripts/soak/remote.sh` runs each scenario and records server memory
+and disk use every 2 seconds:
+
+```sh
+scripts/soak/remote.sh api-local      # curl-style upload, Range resume, resumable upload
+scripts/soak/remote.sh api-s3         # the same with S3 storage and a 5 GiB disk limit
+scripts/soak/remote.sh browser-local  # Chrome: upload, reload, resume, network drops
+scripts/soak/remote.sh browser-s3
+SOAK_FILE=mid.bin SOAK_RUNNER_ENV="-e SOAK_MODE=slow-download" \
+  scripts/soak/remote.sh browser-local  # a throttled download lasting minutes
+```
+
+To develop or test against S3 storage, start the bundled SeaweedFS S3 service:
+
+```sh
+docker compose --profile s3 up -d s3
+
+# S3 storage tests (they create their own bucket)
+docker compose run --rm -e S3_TEST_ENDPOINT=http://s3:8333 api npm test
+
+# Dev stack on S3: put these in .env, create the bucket, restart
+#   TRANSFER_STORAGE=s3
+#   TRANSFER_S3_ENDPOINT=http://s3:8333
+#   TRANSFER_S3_BUCKET=transfer
+#   TRANSFER_S3_PREFIX=dev
+docker compose run --rm -e S3_BUCKET=transfer -e S3_ENDPOINT=http://s3:8333 \
+  -e S3_FORCE_PATH_STYLE=true api node scripts/create-bucket.mjs
+docker compose up -d
 ```
 
 Open <http://localhost:3000>. The UI calls the API on port 6611 of the same

@@ -1,31 +1,65 @@
 import ApiClient from "../apiclient/apiClient.js";
 import { decryptStream, importFileKey } from "../crypto/fileCrypto.js";
+import { CHUNK_OVERHEAD_BYTES } from "../shared/protocol.js";
+import {
+  backoffDelay,
+  TRANSFER_PATIENCE_MS,
+  withRetry,
+} from "../utils/retry.js";
 import {
   streamingDownloadsAvailable,
   streamDownload,
 } from "./streamingDownloads.js";
 
+// Yields a file's decrypted chunks. If the connection drops, it resumes from
+// the next whole chunk with a Range request, and gives up only after making
+// no progress for TRANSFER_PATIENCE_MS.
+export async function* decryptedChunks(vault, file) {
+  const key = await importFileKey(file.key);
+  const chunkBytes = file.chunkSize + CHUNK_OVERHEAD_BYTES;
+  let next = 0;
+  let stalledSince = null;
+  for (let attempt = 0; next < file.totalChunks; attempt += 1) {
+    const firstIndex = next;
+    const reader = await withRetry(async () =>
+      (
+        await ApiClient.fetchFile(vault.roomId, vault.token, file.uploadId, {
+          from: firstIndex * chunkBytes,
+        })
+      ).body.getReader()
+    );
+    try {
+      for await (const plaintext of decryptStream(reader, file, key, {
+        firstIndex,
+      })) {
+        next += 1;
+        stalledSince = null;
+        yield plaintext;
+      }
+    } catch (error) {
+      // A chunk that fails authentication is tampered with: stop.
+      if (error.name === "OperationError") throw error;
+      stalledSince ??= Date.now();
+      if (Date.now() - stalledSince > TRANSFER_PATIENCE_MS) throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, backoffDelay(attempt))
+      );
+    } finally {
+      reader.cancel().catch(() => {});
+    }
+  }
+}
+
 // Decrypts a file in the page and returns it as a Blob. Each chunk becomes
 // its own Blob so the browser can move decrypted data out of the JS heap.
 export async function decryptToBlob(vault, message, { onProgress } = {}) {
   const { file, mime } = message.data;
-  const response = await ApiClient.fetchFile(
-    vault.roomId,
-    vault.token,
-    file.uploadId
-  );
-  const key = await importFileKey(file.key);
-  const reader = response.body.getReader();
   const parts = [];
   let received = 0;
-  try {
-    for await (const plaintext of decryptStream(reader, file, key)) {
-      parts.push(new Blob([plaintext]));
-      received += plaintext.byteLength;
-      onProgress?.(file.size ? received / file.size : 1);
-    }
-  } finally {
-    reader.cancel().catch(() => {});
+  for await (const plaintext of decryptedChunks(vault, file)) {
+    parts.push(new Blob([plaintext]));
+    received += plaintext.byteLength;
+    onProgress?.(file.size ? received / file.size : 1);
   }
   return new Blob(parts, { type: mime || "application/octet-stream" });
 }

@@ -152,15 +152,21 @@ const ApiClient = {
         } catch {
           // Keep the generic error below.
         }
-        if (xhr.status >= 200 && xhr.status < 300) resolve(body);
-        else
-          reject(
-            new ApiError(body.error || `Upload failed (${xhr.status})`, {
-              status: xhr.status,
-              code: body.code,
-              details: body.details,
-            })
-          );
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(body);
+          return;
+        }
+        const retryAfter = Number(xhr.getResponseHeader("Retry-After"));
+        reject(
+          new ApiError(body.error || `Upload failed (${xhr.status})`, {
+            status: xhr.status,
+            code: body.code,
+            details: {
+              ...(body.details || {}),
+              ...(retryAfter > 0 ? { retryAfter } : {}),
+            },
+          })
+        );
       };
       xhr.send(body);
     });
@@ -177,11 +183,15 @@ const ApiClient = {
     return apiUrl(roomPath(roomId, `/files/${encodeURIComponent(blobId)}`));
   },
 
-  async fetchFile(roomId, token, blobId) {
+  // Fetches a file's encrypted bytes, from byte `from` onwards when resuming.
+  async fetchFile(roomId, token, blobId, { from = 0 } = {}) {
     let response;
     try {
       response = await window.fetch(ApiClient.fileUrl(roomId, blobId), {
-        headers: authorization(token),
+        headers: {
+          ...authorization(token),
+          ...(from ? { Range: `bytes=${from}-` } : {}),
+        },
       });
     } catch {
       throw new ApiError("Could not download the file", { code: "NETWORK" });

@@ -1,14 +1,11 @@
-import fs from "fs";
-import path from "path";
-
 import {
   CLIENT_ID_PATTERN,
   MESSAGE_MAX_ENVELOPE_CHARS,
   SOCKET_EVENTS,
-  UPLOAD_ID_PATTERN,
 } from "../../src/shared/protocol.js";
 import config from "../config.js";
 import { all, get, run } from "../database.js";
+import { collectGarbage } from "../storage/index.js";
 import { HttpError } from "../utils/httpError.js";
 import { pruneIdleRooms } from "./RoomService.js";
 
@@ -49,24 +46,6 @@ export function assertClientId(clientId) {
     (typeof clientId !== "string" || !CLIENT_ID_PATTERN.test(clientId))
   ) {
     throw new HttpError(400, "INVALID_CLIENT_ID", "Invalid client ID");
-  }
-}
-
-function blobPath(blobId) {
-  if (!UPLOAD_ID_PATTERN.test(blobId)) {
-    throw new Error("Invalid blob ID");
-  }
-  return path.join(config.paths.blobs, blobId);
-}
-
-async function removeBlob(blobId) {
-  if (!blobId) return;
-  try {
-    await fs.promises.unlink(blobPath(blobId));
-  } catch (error) {
-    if (error.code !== "ENOENT") {
-      console.error("failed to delete blob", blobId, error);
-    }
   }
 }
 
@@ -151,11 +130,13 @@ export async function deleteMessage(roomId, messageId, { io }) {
     messageId,
   ]);
   if (!row) return false;
+  // Deleting a message queues its file's chunks for removal (see the
+  // triggers in database.js).
   const { changes } = await run(
     "delete from messages where room_id = ? and id = ?",
     [roomId, messageId]
   );
-  await removeBlob(row.blob_id);
+  if (row.blob_id) await collectGarbage();
   if (changes) {
     io.to(roomChannel(roomId)).emit(SOCKET_EVENTS.messageDeleted, {
       id: messageId,
@@ -165,12 +146,8 @@ export async function deleteMessage(roomId, messageId, { io }) {
 }
 
 export async function clearRoom(roomId, { io }) {
-  const rows = await all(
-    "select blob_id from messages where room_id = ? and blob_id is not null",
-    [roomId]
-  );
   await run("delete from messages where room_id = ?", [roomId]);
-  await Promise.all(rows.map((row) => removeBlob(row.blob_id)));
+  await collectGarbage();
   io.to(roomChannel(roomId)).emit(SOCKET_EVENTS.roomCleared, {});
 }
 
@@ -186,11 +163,11 @@ async function pruneRoom(roomId, { io } = {}, now = Date.now()) {
 
   for (const row of doomed) {
     await run("delete from messages where id = ?", [row.id]);
-    await removeBlob(row.blob_id);
     io?.to(roomChannel(roomId)).emit(SOCKET_EVENTS.messageDeleted, {
       id: row.id,
     });
   }
+  if (doomed.some((row) => row.blob_id)) await collectGarbage();
   return doomed.length;
 }
 
@@ -204,9 +181,9 @@ export function startPeriodicPrune({ getIo }) {
       for (const { room_id: roomId } of rooms) {
         await pruneRoom(roomId, { io: getIo() });
       }
-      await pruneIdleRooms();
+      if (await pruneIdleRooms()) await collectGarbage();
     } catch (error) {
-      console.error("failed to prune messages", error);
+      console.error("failed to prune messages", error?.stack || error);
     } finally {
       pruning = false;
     }

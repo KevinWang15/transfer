@@ -79,11 +79,60 @@ function concat(parts, total) {
   return joined;
 }
 
+// Give up only after this long without progress (matches the page's
+// TRANSFER_PATIENCE_MS in src/utils/retry.js).
+const PATIENCE_MS = 10 * 60 * 1000;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const backoff = (attempt) =>
+  Math.min(15000, 500 * 2 ** attempt) + Math.random() * 250;
+
+class HttpStatusError extends Error {
+  constructor(status) {
+    super(`The server returned ${status}`);
+    this.status = status;
+  }
+}
+
+const retryableStatus = (status) =>
+  !status || status === 408 || status === 429 || status >= 500;
+
 async function respond({ port, file, url, token, filename }) {
   port.postMessage({ type: "started" });
+  const encryptedChunkBytes = file.chunkSize + IV_BYTES + TAG_BYTES;
+  let stalledSince = null;
+
+  // Opens the ciphertext from chunk `index` onwards, retrying failures until
+  // PATIENCE_MS has passed without progress.
+  const open = async (index) => {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const response = await fetch(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            ...(index
+              ? { Range: `bytes=${index * encryptedChunkBytes}-` }
+              : {}),
+          },
+        });
+        if (response.status !== (index ? 206 : 200)) {
+          throw new HttpStatusError(response.status);
+        }
+        return response.body.getReader();
+      } catch (error) {
+        stalledSince ??= Date.now();
+        if (
+          !retryableStatus(error.status) ||
+          Date.now() - stalledSince > PATIENCE_MS
+        ) {
+          throw error;
+        }
+        await sleep(backoff(attempt));
+      }
+    }
+  };
 
   let key;
-  let response;
+  let reader;
   try {
     key = await crypto.subtle.importKey(
       "raw",
@@ -92,17 +141,12 @@ async function respond({ port, file, url, token, filename }) {
       false,
       ["decrypt"]
     );
-    response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) throw new Error(`The server returned ${response.status}`);
+    reader = await open(0);
   } catch (error) {
     port.postMessage({ type: "error", message: error.message });
     return textResponse(502, "The file could not be downloaded.");
   }
 
-  const reader = response.body.getReader();
-  const encryptedChunkBytes = file.chunkSize + IV_BYTES + TAG_BYTES;
   let buffered = [];
   let bufferedBytes = 0;
   let index = 0;
@@ -112,28 +156,53 @@ async function respond({ port, file, url, token, filename }) {
   const finish = (type, message) => {
     if (finished) return;
     finished = true;
-    reader.cancel().catch(() => {});
+    reader?.cancel().catch(() => {});
     port.postMessage({ type, message });
   };
 
+  // The next chunk's ciphertext. A dropped connection reopens from this
+  // chunk, discarding the partial bytes, so the saved file never notices.
   const nextEncryptedChunk = async () => {
-    while (bufferedBytes < encryptedChunkBytes) {
-      const { done, value } = await reader.read();
-      if (done) throw new Error("The encrypted file ended early");
-      buffered.push(value);
-      bufferedBytes += value.byteLength;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        reader ??= await open(index);
+        while (bufferedBytes < encryptedChunkBytes) {
+          const { done, value } = await reader.read();
+          if (done) throw new Error("The connection closed early");
+          buffered.push(value);
+          bufferedBytes += value.byteLength;
+        }
+        const joined = concat(buffered, bufferedBytes);
+        const rest = joined.subarray(encryptedChunkBytes);
+        buffered = rest.byteLength ? [rest] : [];
+        bufferedBytes = rest.byteLength;
+        stalledSince = null;
+        return joined.subarray(0, encryptedChunkBytes);
+      } catch (error) {
+        if (error.status && !retryableStatus(error.status)) throw error;
+        reader?.cancel().catch(() => {});
+        reader = null;
+        buffered = [];
+        bufferedBytes = 0;
+        stalledSince ??= Date.now();
+        if (Date.now() - stalledSince > PATIENCE_MS) throw error;
+        port.postMessage({ type: "retrying" });
+        await sleep(backoff(attempt));
+      }
     }
-    const joined = concat(buffered, bufferedBytes);
-    const rest = joined.subarray(encryptedChunkBytes);
-    buffered = rest.byteLength ? [rest] : [];
-    bufferedBytes = rest.byteLength;
-    return joined.subarray(0, encryptedChunkBytes);
   };
 
   const stream = new ReadableStream({
     async pull(controller) {
+      let encrypted;
       try {
-        const encrypted = await nextEncryptedChunk();
+        encrypted = await nextEncryptedChunk();
+      } catch (error) {
+        controller.error(error);
+        finish("error", "The file could not be downloaded");
+        return;
+      }
+      try {
         const plaintext = new Uint8Array(
           await crypto.subtle.decrypt(
             {

@@ -275,6 +275,17 @@ async function openPage(
         });
       }
     },
+    // Clicks `trigger`, catches the native file chooser it opens, and picks
+    // `files` (paths on the browser's filesystem).
+    async chooseFiles(trigger, files) {
+      await this.send("Page.setInterceptFileChooserDialog", { enabled: true });
+      const opened = new Promise((resolve) => {
+        this.on("Page.fileChooserOpened", resolve);
+      });
+      await this.click(trigger);
+      const { backendNodeId } = await opened;
+      await this.send("DOM.setFileInputFiles", { files, backendNodeId });
+    },
     async setFiles(selector, files) {
       const { root } = await this.send("DOM.getDocument", { depth: 0 });
       const { nodeId } = await this.send("DOM.querySelector", {

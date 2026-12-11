@@ -182,6 +182,39 @@ test("the command-line API and MCP work with the password and never log it", asy
   );
   assert.equal(downloaded.status, 200);
   assert.deepEqual(downloaded.data, original);
+  assert.equal(downloaded.headers.get("accept-ranges"), "bytes");
+
+  // Ranged downloads resume anywhere, including mid-chunk and across chunks.
+  for (const [rangeHeader, from, to] of [
+    ["bytes=1000-70000", 1000, 70000],
+    [`bytes=${CHUNK_SIZE - 5}-`, CHUNK_SIZE - 5, original.length - 1],
+    ["bytes=-777", original.length - 777, original.length - 1],
+  ]) {
+    const ranged = await call(
+      base,
+      "GET",
+      `/attachments/${uploaded.data.fileId}`,
+      {
+        auth,
+        headers: { Range: rangeHeader },
+      }
+    );
+    assert.equal(ranged.status, 206, rangeHeader);
+    assert.equal(
+      ranged.headers.get("content-range"),
+      `bytes ${from}-${to}/${original.length}`
+    );
+    assert.deepEqual(ranged.data, original.subarray(from, to + 1), rangeHeader);
+  }
+  assert.equal(
+    (
+      await call(base, "GET", `/attachments/${uploaded.data.fileId}`, {
+        auth,
+        headers: { Range: `bytes=${original.length}-` },
+      })
+    ).status,
+    416
+  );
   assert.match(
     downloaded.headers.get("content-disposition"),
     /^attachment; filename="dataset\.bin"/
@@ -366,9 +399,9 @@ test("the command-line API and MCP work with the password and never log it", asy
   );
 
   // A failure after the response has started is logged without credentials.
-  const blobPath = path.join(server.dataDir, "blobs", image.data.fileId);
-  await fs.rm(blobPath);
-  await fs.mkdir(blobPath);
+  const chunkPath = path.join(server.dataDir, "chunks", image.data.fileId, "0");
+  await fs.rm(chunkPath);
+  await fs.mkdir(chunkPath);
   const broken = await fetch(`${base}/attachments/${image.data.fileId}`, {
     headers: { Authorization: auth },
   })
@@ -378,7 +411,7 @@ test("the command-line API and MCP work with the password and never log it", asy
       () => "cut off"
     );
   assert.equal(broken, "cut off");
-  await fs.rmdir(blobPath);
+  await fs.rmdir(chunkPath);
 
   const cleared = await agent.callTool({
     name: "clear_session",
@@ -435,4 +468,137 @@ test("wrong passwords are rate limited before any key is derived", async (t) => 
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get("retry-after")) > 0);
   assert.ok(Date.now() - started < 150, "refused without deriving a key");
+});
+
+test("command-line uploads resume from the last whole chunk", async (t) => {
+  const server = await startServer({
+    UPLOAD_CHUNK_SIZE_BYTES: String(CHUNK_SIZE),
+  });
+  t.after(() => server.close());
+  const { base } = server;
+  const auth = basic("resumable-session", PASSWORD);
+  const original = patternFile(CHUNK_SIZE * 3 + 4321);
+  const json = (body) => ({
+    auth,
+    body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" },
+  });
+
+  const started = await call(
+    base,
+    "POST",
+    "/uploads",
+    json({ name: "big.iso", size: original.length })
+  );
+  assert.equal(started.status, 201, JSON.stringify(started.data));
+  const { uploadId } = started.data;
+  assert.equal(started.data.offset, 0);
+  const patch = (offset, bytes, credentials = auth) =>
+    call(base, "PATCH", `/uploads/${uploadId}`, {
+      auth: credentials,
+      body: bytes,
+      headers: {
+        "Upload-Offset": String(offset),
+        "Content-Type": "application/octet-stream",
+      },
+    });
+
+  // 1.5 chunks arrive; only the whole chunk counts.
+  const first = await patch(0, original.subarray(0, CHUNK_SIZE * 1.5));
+  assert.deepEqual(first.data, {
+    success: true,
+    completed: false,
+    offset: CHUNK_SIZE,
+  });
+  const status = await call(base, "GET", `/uploads/${uploadId}`, { auth });
+  assert.deepEqual(status.data, {
+    uploadId,
+    completed: false,
+    offset: CHUNK_SIZE,
+    size: original.length,
+  });
+
+  const stale = await patch(0, original.subarray(0, 10));
+  assert.equal(stale.status, 409);
+  assert.equal(stale.data.details.offset, CHUNK_SIZE);
+  assert.equal(
+    (
+      await patch(
+        CHUNK_SIZE,
+        Buffer.alloc(1),
+        basic("resumable-session", WRONG_PASSWORD)
+      )
+    ).status,
+    401
+  );
+  assert.equal(
+    (
+      await call(base, "GET", `/uploads/${uploadId}`, {
+        auth: basic("other-session", PASSWORD),
+      })
+    ).status,
+    404,
+    "another session can't see the upload"
+  );
+  const tooMuch = await patch(
+    CHUNK_SIZE,
+    Buffer.concat([original.subarray(CHUNK_SIZE), Buffer.alloc(1)])
+  );
+  assert.equal(tooMuch.status, 413);
+
+  const done = await patch(
+    (
+      await call(base, "GET", `/uploads/${uploadId}`, { auth })
+    ).data.offset,
+    original.subarray(
+      (
+        await call(base, "GET", `/uploads/${uploadId}`, { auth })
+      ).data.offset
+    )
+  );
+  assert.equal(done.data.completed, true, JSON.stringify(done.data));
+  assert.equal(done.data.fileId, uploadId);
+  const again = await call(base, "GET", `/uploads/${uploadId}`, { auth });
+  assert.equal(again.data.completed, true);
+
+  const downloaded = await call(base, "GET", `/attachments/${uploadId}`, {
+    auth,
+  });
+  assert.deepEqual(downloaded.data, original);
+  const history = await call(
+    base,
+    "GET",
+    "/sessions/resumable-session/history",
+    { auth }
+  );
+  assert.deepEqual(
+    history.data.map(({ data }) => data.filename),
+    ["big.iso"]
+  );
+
+  const empty = await call(
+    base,
+    "POST",
+    "/uploads",
+    json({ name: "empty.txt", size: 0 })
+  );
+  const emptyDone = await call(
+    base,
+    "PATCH",
+    `/uploads/${empty.data.uploadId}`,
+    {
+      auth,
+      body: Buffer.alloc(0),
+      headers: { "Upload-Offset": "0" },
+    }
+  );
+  assert.equal(emptyDone.data.completed, true);
+
+  const stored = await readAllFiles(server.dataDir);
+  assert.equal(
+    stored.includes("big.iso"),
+    false,
+    "the file name is stored encrypted"
+  );
+  assert.equal(server.output().includes(PASSWORD), false);
 });

@@ -396,6 +396,30 @@ test("encrypted chunked uploads assemble, download, and delete", async (t) => {
   }
   assert.deepEqual(Buffer.concat(decrypted), original);
 
+  // Encrypted downloads resume from any byte offset.
+  const whole = Buffer.from(
+    await (
+      await fetch(`${server.base}/api/rooms/${roomId}/files/${uploadId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+    ).arrayBuffer()
+  );
+  const resumeAt = chunkSize + CHUNK_OVERHEAD_BYTES + 17;
+  const rest = await fetch(
+    `${server.base}/api/rooms/${roomId}/files/${uploadId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Range: `bytes=${resumeAt}-`,
+      },
+    }
+  );
+  assert.equal(rest.status, 206);
+  assert.deepEqual(
+    Buffer.from(await rest.arrayBuffer()),
+    whole.subarray(resumeAt)
+  );
+
   assert.equal(
     (
       await fetch(
@@ -418,14 +442,15 @@ test("encrypted chunked uploads assemble, download, and delete", async (t) => {
   assert.equal(stored.includes(SECRET_TEXT), false);
   assert.equal(stored.includes(SECRET_NAME), false);
 
-  const blob = path.join(server.dataDir, "blobs", uploadId);
-  await fs.access(blob);
+  // Files are stored as their chunks, never merged.
+  const chunkDirectory = path.join(server.dataDir, "chunks", uploadId);
+  assert.deepEqual((await fs.readdir(chunkDirectory)).sort(), ["0", "1", "2"]);
   assert.equal(
     (await api("DELETE", `rooms/${roomId}/messages/${message.id}`, { token }))
       .status,
     200
   );
-  await assert.rejects(fs.access(blob));
+  await assert.rejects(fs.access(chunkDirectory));
 });
 
 test("repeated wrong passwords are rate limited and retention caps history", async (t) => {

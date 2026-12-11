@@ -11,6 +11,7 @@ import config from "./config.js";
 import "./database.js";
 import createPasswordApi from "./routes/passwordApi.js";
 import { createTransferMcpHandler } from "./services/McpService.js";
+import { startStorage, stopStorage } from "./storage/index.js";
 import {
   addTextMessage,
   clearRoom,
@@ -45,6 +46,10 @@ app.disable("x-powered-by");
 app.set("trust proxy", config.trustProxy);
 
 const httpServer = http.createServer(app);
+// A single command-line upload of a 10 GB file can take far longer than
+// Node's default 5-minute limit for receiving a request. Headers must still
+// arrive within headersTimeout (60 s), which guards against stalled clients.
+httpServer.requestTimeout = 0;
 // Requests are authorized by bearer tokens, never cookies. Cross-origin
 // access is limited to ALLOWED_ORIGINS (such as the development UI) so other
 // sites' pages can't send guesses from a visitor's browser.
@@ -231,7 +236,7 @@ api.get(
   "/rooms/:roomId/files/:blobId",
   requireRoom,
   asyncRoute(async (request, response) => {
-    await sendBlob(request.room.id, request.params.blobId, response);
+    await sendBlob(request.room.id, request.params.blobId, request, response);
   })
 );
 
@@ -332,17 +337,30 @@ io.on("connection", (socket) => {
   socket.join(roomChannel(socket.data.roomId));
 });
 
+await startStorage();
 startPeriodicPrune({ getIo: () => io });
 startPeriodicUploadCleanup();
 
 httpServer.listen(config.port, () => {
-  console.log(`server listening on port ${config.port}`);
+  console.log(
+    `server listening on port ${config.port} (${config.storage.backend} storage)`
+  );
 });
 
-function shutdown() {
+// Stops taking requests, then (with S3) syncs once more so a clean shutdown
+// loses nothing. Allow it time: `docker stop --time 60`, for example.
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   io.close();
-  httpServer.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 3000).unref();
+  httpServer.close();
+  try {
+    await stopStorage();
+  } catch (error) {
+    console.error("final storage sync failed", error?.stack || error);
+  }
+  process.exit(0);
 }
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);

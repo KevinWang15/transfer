@@ -139,6 +139,43 @@
   }
 }
 
+.resume-banner {
+  display: flex;
+  width: min(880px, calc(100% - 40px));
+  gap: 12px;
+  align-items: center;
+  margin: 14px auto 0;
+  padding: 11px 12px 11px 14px;
+  color: var(--text-secondary);
+  background: rgba(230, 184, 101, 0.07);
+  border: 1px solid rgba(230, 184, 101, 0.24);
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.45;
+
+  > ion-icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    color: var(--warning);
+  }
+
+  > span {
+    min-width: 0;
+    flex: 1;
+  }
+
+  strong {
+    color: var(--text-primary);
+    font-weight: 620;
+    overflow-wrap: anywhere;
+  }
+
+  .button {
+    flex: 0 0 auto;
+  }
+}
+
 .session-main {
   min-height: 0;
   flex: 1 1 auto;

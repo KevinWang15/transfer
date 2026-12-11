@@ -20,10 +20,13 @@ import {
   requireCredentials,
 } from "../services/PasswordAccess.js";
 import {
+  appendToUpload,
   discardStaging,
   encryptToStaging,
   publishStaged,
+  resumableStatus,
   sendFile,
+  startResumableUpload,
 } from "../services/PlaintextFiles.js";
 import { asyncRoute, HttpError } from "../utils/httpError.js";
 
@@ -182,7 +185,7 @@ export default function createPasswordApi({ io }) {
       const { fields, file: staged } = await parseForm(request, {
         onFile: (stream, info) => {
           fileInfo = info;
-          return encryptToStaging(stream);
+          return encryptToStaging(vault.roomId, stream);
         },
       });
       if (!staged) {
@@ -218,6 +221,92 @@ export default function createPasswordApi({ io }) {
         await discardStaging(staged);
         throw error;
       }
+    })
+  );
+
+  // Resumable uploads, for files too large to send in one request:
+  //   POST  /uploads        {"name", "size"}   -> {uploadId, offset: 0, url}
+  //   GET   /uploads/:id                       -> {offset, size, completed}
+  //   PATCH /uploads/:id    Upload-Offset: N, body = bytes from N onwards
+  router.post(
+    "/uploads",
+    guard,
+    express.json({ limit: "64kb" }),
+    asyncRoute(async (request, response) => {
+      const credentials = requireCredentials(request.headers.authorization);
+      const { name, size, mime = "" } = request.body || {};
+      if (typeof name !== "string" || !name || name.length > 1024) {
+        throw new HttpError(
+          400,
+          "INVALID_FILENAME",
+          "Send the file name as name"
+        );
+      }
+      if (!Number.isSafeInteger(size) || size < 0) {
+        throw new HttpError(
+          400,
+          "INVALID_FILE_SIZE",
+          "Send the file size in bytes as size"
+        );
+      }
+      const vault = await session(request, credentials, { create: true });
+      const upload = await startResumableUpload(vault, {
+        name,
+        size,
+        mime: String(mime),
+      });
+      response.status(201).json({
+        ...upload,
+        url: new URL(`/uploads/${upload.uploadId}`, originOf(request)).href,
+      });
+    })
+  );
+
+  router.get(
+    "/uploads/:uploadId",
+    guard,
+    asyncRoute(async (request, response) => {
+      const credentials = requireCredentials(request.headers.authorization);
+      const vault = await session(request, credentials);
+      response.json(
+        await resumableStatus(vault, request.params.uploadId, originOf(request))
+      );
+    })
+  );
+
+  router.patch(
+    "/uploads/:uploadId",
+    guard,
+    asyncRoute(async (request, response) => {
+      const credentials = requireCredentials(request.headers.authorization);
+      const offset = Number(request.headers["upload-offset"]);
+      if (!Number.isSafeInteger(offset) || offset < 0) {
+        throw new HttpError(
+          400,
+          "INVALID_OFFSET",
+          "Send the byte offset as an Upload-Offset header"
+        );
+      }
+      const vault = await session(request, credentials);
+      const { offset: reached, message } = await appendToUpload(
+        vault,
+        request.params.uploadId,
+        offset,
+        request,
+        { io }
+      );
+      const fileId = request.params.uploadId;
+      response.json(
+        message
+          ? {
+              success: true,
+              completed: true,
+              messageId: message.id,
+              fileId,
+              url: fileUrl(originOf(request), fileId),
+            }
+          : { success: true, completed: false, offset: reached }
+      );
     })
   );
 
@@ -285,7 +374,7 @@ export default function createPasswordApi({ io }) {
     asyncRoute(async (request, response) => {
       const credentials = requireCredentials(request.headers.authorization);
       const vault = await session(request, credentials);
-      await sendFile(vault, request.params.fileId, response, {
+      await sendFile(vault, request.params.fileId, request, response, {
         download: request.query.download === "1",
       });
     })

@@ -286,6 +286,53 @@ try {
   );
   pass("a remembered session reopens without the password");
 
+  // An interrupted upload resumes after a reload, from where it stopped.
+  // Two of its six chunks are let through and the rest held; once at least
+  // one has landed (16.7%), the page reloads mid-upload.
+  const resumeFile = { name: "resume.bin", size: 24 * 1024 * 1024 };
+  const uploadPercent =
+    "Number(document.querySelector('.upload-current-track')?.getAttribute('aria-valuenow') || 0)";
+  let chunksAllowed = 0;
+  desktop.on("Fetch.requestPaused", ({ requestId }) => {
+    if (chunksAllowed < 2) {
+      chunksAllowed += 1;
+      desktop.send("Fetch.continueRequest", { requestId }).catch(() => {});
+    }
+  });
+  await desktop.send("Fetch.enable", {
+    patterns: [{ urlPattern: "*/uploads/*/chunks/*" }],
+  });
+  await desktop.evaluate(sampleFilesScript);
+  await addFiles(desktop, [["pattern", resumeFile.size, resumeFile.name]]);
+  await desktop.waitFor(`${uploadPercent} >= 16`, "partial upload", 60000);
+  await desktop.goto(
+    `${base}/s/${sessionId}`,
+    "!!document.querySelector('.session-message-list')"
+  );
+  await desktop.send("Fetch.disable");
+  await desktop.waitFor(
+    "document.querySelector('.resume-banner')?.textContent.includes('resume.bin')",
+    "resume banner"
+  );
+  await desktop.evaluate(sampleFilesScript);
+  await addFiles(desktop, [["pattern", resumeFile.size, resumeFile.name]]);
+  const resumedAt = await desktop.waitFor(
+    `(() => { const value = ${uploadPercent}; return value > 0 ? value : false; })()`,
+    "resumed progress",
+    30000
+  );
+  assert.ok(resumedAt >= 16, `resumed from ${resumedAt}%, not from the start`);
+  await desktop.waitFor(
+    "[...document.querySelectorAll('.message-file .file-message-copy strong')].some((node) => node.textContent === 'resume.bin')",
+    "resumed upload to finish",
+    60000
+  );
+  await desktop.waitFor(
+    "!document.querySelector('.resume-banner')",
+    "banner to clear"
+  );
+  pass("an interrupted upload resumes after a reload");
+
   await desktop.click("button[aria-label='Lock session on this device']");
   await desktop.waitFor(
     "!!document.querySelector('.feedback-dialog .primary')"

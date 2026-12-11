@@ -2,6 +2,8 @@
 #
 #   docker compose up --build          # API on :6611, live-reloading UI on :3000
 #   docker compose run --rm api npm test
+#   docker compose --profile s3 up -d s3   # local S3 for S3 storage (see README)
+#   docker compose run --rm -e S3_TEST_ENDPOINT=http://s3:8333 api npm test
 #   docker compose --profile e2e up --build --exit-code-from e2e e2e
 #   docker compose --profile tools up -d chrome-dev && node scripts/screenshots.mjs
 #   docker compose down -v             # stop and delete development data
@@ -25,11 +27,23 @@ services:
       DATA_DIR: /data
       # The development UI is served from another port, so allow its origin.
       ALLOWED_ORIGINS: "${TRANSFER_ALLOWED_ORIGINS:-http://localhost:3000}"
+      # Storage: "local" by default. For S3 storage against the local `s3`
+      # service, put these in a .env file:
+      #   TRANSFER_STORAGE=s3 TRANSFER_S3_ENDPOINT=http://s3:8333
+      #   TRANSFER_S3_BUCKET=transfer TRANSFER_S3_PREFIX=dev
+      STORAGE_BACKEND: "${TRANSFER_STORAGE:-local}"
+      S3_ENDPOINT: "${TRANSFER_S3_ENDPOINT:-}"
+      S3_BUCKET: "${TRANSFER_S3_BUCKET:-}"
+      S3_PREFIX: "${TRANSFER_S3_PREFIX:-}"
+      S3_FORCE_PATH_STYLE: "${TRANSFER_S3_FORCE_PATH_STYLE:-true}"
+      AWS_ACCESS_KEY_ID: "${TRANSFER_S3_ACCESS_KEY:-dev}"
+      AWS_SECRET_ACCESS_KEY: "${TRANSFER_S3_SECRET_KEY:-dev-secret}"
     volumes:
       - ./package.json:/app/package.json:ro
       - ./server:/app/server
       - ./src:/app/src
       - ./test:/app/test
+      - ./scripts:/app/scripts
       - dev-data:/data
     ports:
       - "${TRANSFER_BIND:-127.0.0.1}:${TRANSFER_API_PORT:-6611}:6611"
@@ -71,6 +85,16 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  # S3-compatible storage for development and the S3 storage tests. The
+  # bucket must exist; the tests create theirs, and for the dev stack:
+  #   docker compose run --rm api node scripts/create-bucket.mjs
+  s3:
+    profiles: ["s3"]
+    image: chrislusf/seaweedfs:latest
+    command: ["server", "-s3", "-dir=/data", "-volume.max=20"]
+    volumes:
+      - s3-data:/data
 
   # Browser tests run against the production build, as users get it.
   # (Not named "app": Chrome's HSTS preload list forces https://app.)
@@ -148,3 +172,4 @@ services:
 volumes:
   dev-data:
   e2e-downloads:
+  s3-data:

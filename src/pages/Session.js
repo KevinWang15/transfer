@@ -7,6 +7,7 @@ import {
   cloudUploadOutline,
   imagesOutline,
   lockClosedOutline,
+  refreshOutline,
   sendOutline,
   shareSocialOutline,
   shieldCheckmarkOutline,
@@ -21,7 +22,7 @@ import Message from "../components/Message.js";
 import ShareSession from "../components/ShareSession.js";
 import UploadProgress from "../components/UploadProgress.js";
 import { MessageTooLargeError } from "../crypto/envelope.js";
-import { uploadFile } from "../services/uploader.js";
+import { interruptedUploads, uploadFile } from "../services/uploader.js";
 import { SOCKET_EVENTS } from "../shared/protocol.js";
 import { copyText } from "../utils/clipboard.js";
 import { showDialog, toast } from "../utils/feedback.js";
@@ -42,6 +43,7 @@ import {
   summarizeUploadQueue,
   UPLOAD_PHASES,
 } from "../utils/uploadQueue.js";
+import { formatBytes } from "../utils/uploadProgress.js";
 import { installSessionViewport } from "../utils/viewport.js";
 import "./Session.scss";
 
@@ -75,6 +77,7 @@ class Session extends React.Component {
       textboxText: this.loadDraft(sessionId),
       serverConfig: null,
       uploads: [],
+      unfinished: interruptedUploads(sessionId),
       connectionStatus: "connecting",
       historyLoaded: false,
       isDraggingFiles: false,
@@ -486,6 +489,7 @@ class Session extends React.Component {
 
   finishUploadQueue = () => {
     if (!this.hasMounted) return;
+    this.setState({ unfinished: interruptedUploads(this.sessionId) });
     const summary = summarizeUploadQueue(this.state.uploads);
     if (summary.queuedCount || summary.activeCount) return;
     if (this.announcedUploadGeneration === this.uploadGeneration) return;
@@ -918,6 +922,29 @@ class Session extends React.Component {
             </nav>
           </div>
         </header>
+
+        {this.state.unfinished.length > 0 && uploads.length === 0 && (
+          <div className="resume-banner" role="status">
+            <IonIcon icon={refreshOutline} aria-hidden="true" />
+            <span>
+              <strong>
+                {this.state.unfinished.length === 1
+                  ? `“${this.state.unfinished[0].name}” (${formatBytes(
+                      this.state.unfinished[0].size
+                    )}) didn’t finish uploading.`
+                  : `${this.state.unfinished.length} uploads didn’t finish.`}
+              </strong>{" "}
+              Pick the same file again to continue where it stopped.
+            </span>
+            <button
+              type="button"
+              className="button is-small"
+              onClick={this.sendFile}
+            >
+              Choose file
+            </button>
+          </div>
+        )}
 
         <UploadProgress
           uploads={uploads}

@@ -41,7 +41,7 @@ export default function ApiAccess({ sessionId }) {
       label: "Set up this shell",
       code: `export TRANSFER_SESSION=${shellQuote(
         sessionId
-      )}\nread -rs -p "Session password: " TRANSFER_PASSWORD; echo`,
+      )}\nread -rs -p "Session password: " TRANSFER_PASSWORD; echo; export TRANSFER_PASSWORD`,
     },
     {
       label: "Send text",
@@ -52,12 +52,17 @@ export default function ApiAccess({ sessionId }) {
       code: `curl ${credentials} -F "file=@./report.pdf" ${base}/file`,
     },
     {
+      label:
+        "Upload a very large file, resumably (scripts/upload-resumable.sh)",
+      code: `TRANSFER_URL=${base} upload-resumable.sh ./disk-image.iso`,
+    },
+    {
       label: "Read history",
       code: `curl ${credentials} ${base}/sessions/${sessionPath}/history`,
     },
     {
       label: "Download a file (file ID from history)",
-      code: `curl ${credentials} -OJ ${base}/attachments/FILE_ID`,
+      code: `curl ${credentials} -OJ -C - ${base}/attachments/FILE_ID`,
     },
     {
       label: "Delete a message (message ID from history)",

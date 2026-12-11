@@ -14,6 +14,51 @@ function trustProxyFromEnv(value) {
 
 const dataDir = path.resolve(process.env.DATA_DIR || "data");
 
+// Where file chunks and the database live. "local" keeps everything in
+// DATA_DIR. "s3" treats DATA_DIR as a bounded scratch space and S3 as the
+// durable copy (see server/storage/).
+function storageFromEnv(env) {
+  const backend = env.STORAGE_BACKEND || "local";
+  if (backend === "local") return { backend };
+  if (backend !== "s3") {
+    throw new Error(
+      `STORAGE_BACKEND must be "local" or "s3", not "${backend}"`
+    );
+  }
+  const prefix = String(env.S3_PREFIX || "").replace(/^\/+|\/+$/g, "");
+  if (!env.S3_BUCKET)
+    throw new Error("S3_BUCKET is required with STORAGE_BACKEND=s3");
+  if (!/^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/.test(prefix)) {
+    throw new Error(
+      "S3_PREFIX is required with STORAGE_BACKEND=s3: a path such as transfer or apps/transfer, under which every object is kept"
+    );
+  }
+  const syncInterval = positiveIntegerFromEnv(
+    "S3_SYNC_INTERVAL_SECONDS",
+    15 * 60
+  );
+  return {
+    backend,
+    localDiskLimit: positiveIntegerFromEnv(
+      "LOCAL_DISK_LIMIT_BYTES",
+      5 * 1024 ** 3
+    ),
+    s3: {
+      bucket: env.S3_BUCKET,
+      prefix,
+      region: env.S3_REGION || env.AWS_REGION || "us-east-1",
+      endpoint: env.S3_ENDPOINT || undefined,
+      forcePathStyle: env.S3_FORCE_PATH_STYLE === "true",
+      maxConcurrency: positiveIntegerFromEnv("S3_MAX_CONCURRENCY", 4),
+      syncInterval,
+      reconcileInterval: positiveIntegerFromEnv(
+        "S3_RECONCILE_INTERVAL_SECONDS",
+        24 * 60 * 60
+      ),
+    },
+  };
+}
+
 export default {
   port: positiveIntegerFromEnv("PORT", 6611),
   trustProxy: trustProxyFromEnv(process.env.TRUST_PROXY),
@@ -26,9 +71,10 @@ export default {
   paths: {
     dataDir,
     database: path.join(dataDir, "transfer.sqlite3"),
-    blobs: path.join(dataDir, "blobs"),
-    uploads: path.join(dataDir, "uploads"),
+    chunks: path.join(dataDir, "chunks"),
+    temp: path.join(dataDir, "tmp"),
   },
+  storage: storageFromEnv(process.env),
   retention: {
     maxMessages: positiveIntegerFromEnv("MESSAGE_RETENTION_COUNT", 100),
     ttl: positiveIntegerFromEnv("MESSAGE_RETENTION_SECONDS", 86400 * 3),

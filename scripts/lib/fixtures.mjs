@@ -35,7 +35,8 @@ export const sampleFilesScript = `(() => {
       for (let index = 0; index < size; index += 1) {
         bytes[index] = (index * 31 + (index >>> 9)) & 255;
       }
-      return new File([bytes], name, { type: 'application/octet-stream', lastModified: Date.now() });
+      // A fixed modification time, so picking "the same file" again resumes.
+      return new File([bytes], name, { type: 'application/octet-stream', lastModified: 1700000000000 });
     },
     random(size, name) {
       const bytes = new Uint8Array(size);

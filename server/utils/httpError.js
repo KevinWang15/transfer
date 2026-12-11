@@ -28,7 +28,16 @@ export function errorHandler(error, request, response, next) {
       : error?.type === "entity.parse.failed"
       ? 400
       : 500;
-  if (status >= 500) {
+  // An HttpError is a deliberate answer (such as 503 when storage is busy);
+  // anything else is a bug worth a stack trace.
+  // A client that disconnected mid-request (a dropped network, a cancelled
+  // upload) isn't a server error either.
+  const aborted =
+    error?.code === "ECONNRESET" ||
+    error?.code === "ERR_STREAM_PREMATURE_CLOSE" ||
+    error?.message === "aborted";
+  const expected = error instanceof HttpError || aborted;
+  if (!expected && status >= 500) {
     // Log the stack only: some libraries attach request details (headers,
     // bodies) to error objects, and those can carry credentials.
     console.error(
@@ -42,7 +51,7 @@ export function errorHandler(error, request, response, next) {
     response.set("Retry-After", String(error.details.retryAfter));
   }
   response.status(status).json({
-    error: status >= 500 ? "Request failed" : error.message,
+    error: expected || status < 500 ? error.message : "Request failed",
     code:
       error instanceof HttpError
         ? error.code

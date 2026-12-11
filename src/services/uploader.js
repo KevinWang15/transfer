@@ -9,8 +9,8 @@ import {
 } from "../crypto/fileCrypto.js";
 import { isRemembered, UPLOAD_RESUME_PREFIX } from "../utils/keyStore.js";
 import { UploadProgressTracker } from "../utils/uploadProgress.js";
+import { withRetry } from "../utils/retry.js";
 
-const MAX_ATTEMPTS = 5;
 // Resume records hold the file key, so they persist only for sessions this
 // browser remembers; otherwise they last as long as the page.
 const pageResumeRecords = new Map();
@@ -96,28 +96,19 @@ function usableResumeRecord(record, file, { name, sessionId }) {
   );
 }
 
-function retryable(error) {
-  return (
-    !error.status ||
-    error.status === 408 ||
-    error.status === 425 ||
-    error.status === 429 ||
-    error.status >= 500
-  );
-}
-
-const wait = (milliseconds) =>
-  new Promise((resolve) => window.setTimeout(resolve, milliseconds));
-
-async function withRetry(operation) {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await operation();
-    } catch (error) {
-      if (!retryable(error) || attempt >= MAX_ATTEMPTS - 1) throw error;
-      await wait(Math.min(8000, 500 * 2 ** attempt) + Math.random() * 250);
-    }
-  }
+// Uploads this browser started in a session and hasn't finished, so the
+// page can offer to resume them (the file has to be picked again).
+export function interruptedUploads(sessionId) {
+  const store = resumeStore(sessionId);
+  const keys =
+    store === window.localStorage
+      ? Object.keys(window.localStorage)
+      : [...pageResumeRecords.keys()];
+  return keys
+    .filter((key) => key.startsWith(UPLOAD_RESUME_PREFIX))
+    .map((key) => loadResume(store, key))
+    .filter((record) => record?.sessionId === sessionId)
+    .map(({ name, size, lastModified }) => ({ name, size, lastModified }));
 }
 
 function decodeBitmap(encoded, totalChunks) {
