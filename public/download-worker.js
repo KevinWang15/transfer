@@ -7,7 +7,10 @@
  * browser saves the plaintext straight to disk. Keep the chunk format in sync
  * with src/crypto/fileCrypto.js and CRYPTO_LABELS.chunk.
  */
-const PREFIX = "/__transfer/download/";
+// Under the app's base path, which is this worker's scope.
+const PREFIX = `${
+  new URL(self.registration.scope).pathname
+}__transfer/download/`;
 const CHUNK_LABEL = "transfer/chunk";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;

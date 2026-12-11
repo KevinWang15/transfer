@@ -1,7 +1,11 @@
 import { bytesToBase64Url, randomBytes } from "../crypto/encoding.js";
+import { BASE_PATH } from "../utils/basePath.js";
 
-const WORKER_URL = "/download-worker.js";
-const DOWNLOAD_PATH_PREFIX = "/__transfer/download/";
+// The worker's scope is the app's base path; download-worker.js derives the
+// same download prefix from it.
+const WORKER_SCOPE = `${BASE_PATH}/`;
+const WORKER_URL = `${BASE_PATH}/download-worker.js`;
+const DOWNLOAD_PATH_PREFIX = `${BASE_PATH}/__transfer/download/`;
 const READY_TIMEOUT_MS = 3000;
 const KEEP_ALIVE_MS = 10000;
 
@@ -32,7 +36,7 @@ function streamingDownloadsSupported() {
 export function prepareStreamingDownloads() {
   if (!streamingDownloadsSupported() || registration) return registration;
   registration = navigator.serviceWorker
-    .register(WORKER_URL, { scope: "/" })
+    .register(WORKER_URL, { scope: WORKER_SCOPE })
     .catch((error) => {
       console.warn("streaming downloads are unavailable", error);
       return null;

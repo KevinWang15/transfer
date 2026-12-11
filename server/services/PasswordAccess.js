@@ -142,12 +142,13 @@ export async function openSession(
   });
 }
 
-export function fileUrl(origin, fileId) {
-  return new URL(`/attachments/${encodeURIComponent(fileId)}`, origin).href;
+// `baseUrl` is the app's absolute URL, including BASE_PATH (see siteUrl.js).
+export function fileUrl(baseUrl, fileId) {
+  return `${baseUrl}/attachments/${encodeURIComponent(fileId)}`;
 }
 
 // The plaintext shape returned by the API and MCP for a decrypted message.
-export function describeMessage(message, origin) {
+export function describeMessage(message, baseUrl) {
   const base = {
     id: message.id,
     createdAt: message.createdAt,
@@ -167,7 +168,7 @@ export function describeMessage(message, origin) {
         size: data.size,
         mime: data.mime,
         fileId,
-        url: fileUrl(origin, fileId),
+        url: fileUrl(baseUrl, fileId),
       },
     };
   }

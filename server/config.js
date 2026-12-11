@@ -12,6 +12,19 @@ function trustProxyFromEnv(value) {
   return Number.isSafeInteger(hops) && hops >= 0 ? hops : value;
 }
 
+// The path the app is served under, such as /transfer behind a shared
+// hostname, or "" at the root. The frontend build must use the same path
+// (PUBLIC_URL); the Docker image sets both from its BASE_PATH build argument.
+function basePathFromEnv(value = "") {
+  const basePath = String(value).replace(/\/+$/, "");
+  if (basePath && !/^(\/[A-Za-z0-9._-]+)+$/.test(basePath)) {
+    throw new Error(
+      `BASE_PATH must be empty or a path such as /transfer, not "${value}"`
+    );
+  }
+  return basePath;
+}
+
 const dataDir = path.resolve(process.env.DATA_DIR || "data");
 
 // Where file chunks and the database live. "local" keeps everything in
@@ -61,6 +74,7 @@ function storageFromEnv(env) {
 
 export default {
   port: positiveIntegerFromEnv("PORT", 6611),
+  basePath: basePathFromEnv(process.env.BASE_PATH),
   trustProxy: trustProxyFromEnv(process.env.TRUST_PROXY),
   // Other origins whose pages may call the browser API, such as the
   // development UI. The app's own origin never needs listing.

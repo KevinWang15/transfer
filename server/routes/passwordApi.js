@@ -29,10 +29,9 @@ import {
   startResumableUpload,
 } from "../services/PlaintextFiles.js";
 import { asyncRoute, HttpError } from "../utils/httpError.js";
+import { siteUrl } from "../utils/siteUrl.js";
 
 const MAX_FIELD_BYTES = 1024 * 1024;
-
-const originOf = (request) => `${request.protocol}://${request.get("host")}`;
 
 // The app itself never calls these endpoints, so a request from a browser
 // page is refused. Without that, a page on another site could ride on Basic
@@ -215,7 +214,7 @@ export default function createPasswordApi({ io }) {
           success: true,
           messageId: message.id,
           fileId: staged.uploadId,
-          url: fileUrl(originOf(request), staged.uploadId),
+          url: fileUrl(siteUrl(request), staged.uploadId),
         });
       } catch (error) {
         await discardStaging(staged);
@@ -257,7 +256,7 @@ export default function createPasswordApi({ io }) {
       });
       response.status(201).json({
         ...upload,
-        url: new URL(`/uploads/${upload.uploadId}`, originOf(request)).href,
+        url: `${siteUrl(request)}/uploads/${upload.uploadId}`,
       });
     })
   );
@@ -269,7 +268,7 @@ export default function createPasswordApi({ io }) {
       const credentials = requireCredentials(request.headers.authorization);
       const vault = await session(request, credentials);
       response.json(
-        await resumableStatus(vault, request.params.uploadId, originOf(request))
+        await resumableStatus(vault, request.params.uploadId, siteUrl(request))
       );
     })
   );
@@ -303,7 +302,7 @@ export default function createPasswordApi({ io }) {
               completed: true,
               messageId: message.id,
               fileId,
-              url: fileUrl(originOf(request), fileId),
+              url: fileUrl(siteUrl(request), fileId),
             }
           : { success: true, completed: false, offset: reached }
       );
@@ -322,7 +321,7 @@ export default function createPasswordApi({ io }) {
         records.map((record) => vault.openRecord(record))
       );
       response.json(
-        messages.map((message) => describeMessage(message, originOf(request)))
+        messages.map((message) => describeMessage(message, siteUrl(request)))
       );
     })
   );

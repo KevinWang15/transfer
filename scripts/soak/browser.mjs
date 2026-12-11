@@ -16,7 +16,7 @@ import { connectBrowser, waitFor } from "../lib/cdp.mjs";
 import { startFlakyProxy } from "./flakyProxy.mjs";
 
 const target = new URL(
-  process.env.TRANSFER_BASE_URL || "http://localhost:6611"
+  process.env.TRANSFER_BASE_URL || "http://localhost:6611/transfer"
 );
 const file = process.env.SOAK_FILE;
 const expected = process.env.SOAK_SHA256;
@@ -39,7 +39,7 @@ const proxy = await startFlakyProxy({
   targetHost: target.hostname,
   targetPort: Number(target.port),
 });
-const base = proxy.url;
+const base = `${proxy.url}${target.pathname.replace(/\/+$/, "")}`;
 const browser = await connectBrowser();
 const page = await browser.newIsolatedPage({ width: 1280, height: 900 });
 await browser.allowDownloads(downloads, page.browserContextId);

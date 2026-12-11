@@ -9,9 +9,12 @@ RUN apk add --no-cache libstdc++ \
     && npm cache clean --force
 
 COPY . .
-RUN npm run build
+# The path to serve the app under, such as /transfer; empty for the root.
+ARG BASE_PATH=""
+RUN PUBLIC_URL="$BASE_PATH" npm run build
 
 ENV NODE_ENV=production
+ENV BASE_PATH=$BASE_PATH
 EXPOSE 6611
 VOLUME ["/app/data"]
 CMD ["node", "server/index.js"]

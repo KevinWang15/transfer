@@ -1,3 +1,5 @@
+import { BASE_PATH } from "../utils/basePath.js";
+
 class ApiError extends Error {
   constructor(message, { status = 0, code, details } = {}) {
     super(message);
@@ -8,17 +10,16 @@ class ApiError extends Error {
   }
 }
 
-function resolveApiBase() {
-  const { hostname, origin, protocol } = window.location;
-  // The development UI and the API run on different ports of the same host,
-  // which also works from other devices on the LAN.
-  if (process.env.NODE_ENV === "development") {
-    return `${protocol}//${hostname}:${process.env.REACT_APP_API_PORT}/`;
-  }
-  return `${origin}/`;
-}
-
-export const API_BASE = resolveApiBase();
+// The development UI and the API run on different ports of the same host,
+// which also works from other devices on the LAN. In production the API is
+// on the page's origin, under the same base path.
+const development = process.env.NODE_ENV === "development";
+const { hostname, origin, protocol } = window.location;
+export const API_ORIGIN = development
+  ? `${protocol}//${hostname}:${process.env.REACT_APP_API_PORT}`
+  : origin;
+export const API_PATH = development ? "" : BASE_PATH;
+export const API_BASE = `${API_ORIGIN}${API_PATH}/`;
 
 function apiUrl(path) {
   return `${API_BASE}api/${path}`;

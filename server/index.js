@@ -40,7 +40,9 @@ import {
   storeChunk,
 } from "./services/UploadService.js";
 import { asyncRoute, errorHandler, HttpError } from "./utils/httpError.js";
+import { siteUrl } from "./utils/siteUrl.js";
 
+const { basePath } = config;
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", config.trustProxy);
@@ -57,15 +59,19 @@ const corsOrigins = config.allowedOrigins.length
   ? config.allowedOrigins
   : false;
 const io = new SocketIOServer(httpServer, {
+  path: `${basePath}/socket.io/`,
   cors: { origin: corsOrigins, credentials: false },
   maxHttpBufferSize: 64 * 1024,
 });
+
+// Everything the app serves, mounted at BASE_PATH.
+const site = express.Router();
 
 // MCP for AI agents. Like the command-line API, it is authorized with the
 // session password as HTTP Basic credentials (see PasswordAccess.js).
 const mcp = createTransferMcpHandler({ getIo: () => io });
 httpServer.on("close", () => void mcp.close());
-app.all("/mcp", (request, response) => {
+site.all("/mcp", (request, response) => {
   const reject = (status, message) =>
     response.status(status).json({
       jsonrpc: "2.0",
@@ -95,7 +101,7 @@ app.all("/mcp", (request, response) => {
     scopes: [],
     extra: {
       clientAddress: request.ip,
-      origin: `${request.protocol}://${request.get("host")}`,
+      baseUrl: siteUrl(request),
     },
   };
   void mcp.handle(request, response);
@@ -245,10 +251,10 @@ api.use((request, response) => {
 });
 api.use(errorHandler);
 
-app.use("/api", api);
+site.use("/api", api);
 
 // The command-line API (POST /text, POST /file, /sessions/..., /attachments/...).
-app.use(createPasswordApi({ io }), errorHandler);
+site.use(createPasswordApi({ io }), errorHandler);
 
 // The production frontend. The development UI is served by react-scripts.
 const frontendRoot = fileURLToPath(new URL("./frontend", import.meta.url));
@@ -270,17 +276,17 @@ const securityHeaders = {
   "X-Content-Type-Options": "nosniff",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };
-app.use((request, response, next) => {
+site.use((request, response, next) => {
   response.set(securityHeaders);
   next();
 });
 // Handled by the download service worker. Reaching the server means the
 // worker was not active, so answer without booting the app in a hidden frame.
-app.get("/__transfer/download/*", (request, response) => {
+site.get("/__transfer/download/*", (request, response) => {
   response.status(404).type("text").send("Download link expired.");
 });
 if (fs.existsSync(frontendRoot)) {
-  app.use(
+  site.use(
     express.static(frontendRoot, {
       index: false,
       setHeaders(response, file) {
@@ -290,12 +296,12 @@ if (fs.existsSync(frontendRoot)) {
       },
     })
   );
-  app.get("*", (request, response) => {
+  site.get("*", (request, response) => {
     response.set("Cache-Control", "no-cache");
     response.sendFile(path.join(frontendRoot, "index.html"));
   });
 } else {
-  app.get("/", (request, response) => {
+  site.get("/", (request, response) => {
     response
       .type("text")
       .send(
@@ -303,6 +309,19 @@ if (fs.existsSync(frontendRoot)) {
       );
   });
 }
+
+if (basePath) {
+  // "/transfer" becomes "/transfer/", so pages are inside the download
+  // service worker's scope.
+  app.use((request, response, next) => {
+    if (request.path !== basePath) return next();
+    response.redirect(
+      301,
+      `${basePath}/${request.originalUrl.slice(request.path.length)}`
+    );
+  });
+}
+app.use(basePath || "/", site);
 
 // The same client address Express computes for HTTP requests (request.ip),
 // honoring TRUST_PROXY.
@@ -343,7 +362,9 @@ startPeriodicUploadCleanup();
 
 httpServer.listen(config.port, () => {
   console.log(
-    `server listening on port ${config.port} (${config.storage.backend} storage)`
+    `server listening on port ${config.port} at ${basePath || "/"} (${
+      config.storage.backend
+    } storage)`
   );
 });
 

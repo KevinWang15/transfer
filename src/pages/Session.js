@@ -19,7 +19,7 @@ import {
   trashOutline,
 } from "ionicons/icons/index.js";
 
-import ApiClient, { API_BASE } from "../apiclient/apiClient.js";
+import ApiClient, { API_ORIGIN, API_PATH } from "../apiclient/apiClient.js";
 import ApiAccess from "../components/ApiAccess.js";
 import Brand from "../components/Brand.js";
 import Message from "../components/Message.js";
@@ -137,7 +137,10 @@ class Session extends React.Component {
 
   connectSocket() {
     const { roomId, token } = this.vault;
-    this.socket = io(API_BASE, { auth: { roomId, token } });
+    this.socket = io(API_ORIGIN, {
+      path: `${API_PATH}/socket.io/`,
+      auth: { roomId, token },
+    });
 
     this.socket.on("connect", () => {
       const isReconnect = this.hasConnected;

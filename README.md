@@ -64,6 +64,18 @@ behind a reverse proxy that terminates TLS, forwards WebSockets (for
 Socket.IO), and allows request bodies of at least the maximum chunk size plus
 a few KiB, and that passes the original `Host` header.
 
+To serve Transfer under a path on a shared hostname, such as
+`https://tools.example.com/transfer/`, build the image with that path. The
+frontend bakes it in, and the server, Socket.IO, the command-line API and MCP
+all move under it:
+
+```sh
+docker build --build-arg BASE_PATH=/transfer -t transfer .
+```
+
+The proxy must forward the path unchanged; `/transfer` redirects to
+`/transfer/`.
+
 If the proxy sets `X-Forwarded-For`, set `TRUST_PROXY` to the number of proxies
 in front of Transfer (usually `1`) or their addresses, so wrong-password
 attempts are counted per client rather than per proxy. Avoid `TRUST_PROXY=true`
@@ -339,6 +351,7 @@ The credentials need `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and
 | --------------------------------- | -----------: | ------------------------------------------------------------------ |
 | `PORT`                            |       `6611` | HTTP server port                                                   |
 | `DATA_DIR`                        |       `data` | Database and file storage directory                                |
+| `BASE_PATH`                       |            — | Path the app is served under; set as a build argument (see above)  |
 | `TRUST_PROXY`                     |      `false` | Proxies to trust for client addresses: hop count (`1`) or list     |
 | `ALLOWED_ORIGINS`                 |            — | Extra origins allowed to call the browser API (comma-separated)    |
 | `MESSAGE_RETENTION_COUNT`         |        `100` | Items kept per session                                             |

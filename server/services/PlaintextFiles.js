@@ -20,6 +20,7 @@ import {
 } from "../../src/shared/protocol.js";
 import { previewableImageMimeType } from "../../src/utils/filePreview.js";
 import config from "../config.js";
+import { fileUrl } from "./PasswordAccess.js";
 import { get, run } from "../database.js";
 import {
   collectGarbage,
@@ -322,14 +323,14 @@ async function openResumable(vault, uploadId) {
   };
 }
 
-export async function resumableStatus(vault, uploadId, origin) {
+export async function resumableStatus(vault, uploadId, baseUrl) {
   const state = await openResumable(vault, uploadId);
   if (state.completed !== undefined) {
     return {
       uploadId,
       completed: true,
       messageId: state.completed?.id ?? null,
-      url: fileUrlFor(origin, uploadId),
+      url: fileUrl(baseUrl, uploadId),
     };
   }
   return {
@@ -339,9 +340,6 @@ export async function resumableStatus(vault, uploadId, origin) {
     size: state.metadata.size,
   };
 }
-
-const fileUrlFor = (origin, fileId) =>
-  new URL(`/attachments/${encodeURIComponent(fileId)}`, origin).href;
 
 // Appends bytes starting at `offset`, which must be where the upload stands.
 // Returns the new offset, and the file message once the last byte arrives.

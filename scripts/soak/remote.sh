@@ -44,7 +44,7 @@ start_app() {
   podman run -d --name soak-app --network transfer-soak \
     -v "$SOAK_ROOT/data:/data" -e DATA_DIR=/data "$@" "$APP_IMAGE" >/dev/null
   for i in $(seq 1 60); do
-    podman exec soak-app wget -q -O /dev/null http://127.0.0.1:6611/api/config && return 0
+    podman exec soak-app wget -q -O /dev/null http://127.0.0.1:6611/transfer/api/config && return 0
     sleep 1
   done
   echo "app did not start"; podman logs soak-app; exit 1
@@ -78,7 +78,7 @@ runner() {
     -v "$SOAK_ROOT/repo/scripts:/app/scripts:ro" -v "$SOAK_ROOT/repo/src:/app/src:ro" \
     -v "$SOAK_ROOT/files:/files:ro" -v "$SOAK_ROOT/downloads:/downloads" \
     -v "$artifacts:/artifacts" \
-    -e TRANSFER_BASE_URL=http://localhost:6611 -e SOAK_FILE="/files/$FILE" \
+    -e TRANSFER_BASE_URL=http://localhost:6611/transfer -e SOAK_FILE="/files/$FILE" \
     -e SOAK_SHA256="$SHA256" -e SOAK_RESULTS=/artifacts/results.json \
     -e E2E_ARTIFACTS=/artifacts -e E2E_DOWNLOADS=/downloads \
     -e CDP_HOST=127.0.0.1 -e CDP_PORT=9222 "$@" "$DEV_IMAGE" \

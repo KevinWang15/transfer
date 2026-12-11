@@ -96,13 +96,16 @@ services:
     volumes:
       - s3-data:/data
 
-  # Browser tests run against the production build, as users get it.
+  # Browser tests run against the production build, as users get it, under
+  # a base path like the shared-hostname deployment.
   # (Not named "app": Chrome's HSTS preload list forces https://app.)
   e2e-server:
     profiles: ["e2e"]
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        BASE_PATH: /transfer
     image: transfer-e2e
     init: true
     environment:
@@ -115,7 +118,7 @@ services:
           "-q",
           "-O",
           "/dev/null",
-          "http://127.0.0.1:6611/api/config",
+          "http://127.0.0.1:6611/transfer/api/config",
         ]
       interval: 3s
       timeout: 3s
@@ -141,9 +144,9 @@ services:
     command: ["node", "scripts/e2e.mjs"]
     environment:
       # As seen by the browser, which shares the server's network.
-      TRANSFER_BASE_URL: http://localhost:6611
+      TRANSFER_BASE_URL: http://localhost:6611/transfer
       # Where the test talks to the server and to Chrome DevTools.
-      E2E_API_URL: http://e2e-server:6611
+      E2E_API_URL: http://e2e-server:6611/transfer
       CDP_HOST: e2e-server
       CDP_PORT: "9222"
       E2E_ARTIFACTS: /artifacts

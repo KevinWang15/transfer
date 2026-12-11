@@ -41,6 +41,11 @@ test("session references accept session links and bare IDs", () => {
     "abcde-fghij"
   );
   assert.equal(
+    parseSessionReference("https://tools.example/transfer/s/abcde-fghij"),
+    "abcde-fghij",
+    "links from a deployment under a base path"
+  );
+  assert.equal(
     parseSessionReference("https://transfer.example/s/team%20room"),
     null,
     "IDs with spaces are rejected"

@@ -34,7 +34,7 @@ function toolError(message) {
   return { content: [{ type: "text", text: message }], isError: true };
 }
 
-function createTransferMcpServer({ credentials, clientAddress, origin, io }) {
+function createTransferMcpServer({ credentials, clientAddress, baseUrl, io }) {
   const server = new McpServer({ name: "transfer", version: "2.0.0" });
   const session = (create = false) =>
     openSession(credentials, { clientAddress, device: MCP_DEVICE, create });
@@ -108,7 +108,10 @@ function createTransferMcpServer({ credentials, clientAddress, origin, io }) {
         { name: filename, mime: "" },
         { io }
       );
-      const { data } = describeMessage(await vault.openRecord(message), origin);
+      const { data } = describeMessage(
+        await vault.openRecord(message),
+        baseUrl
+      );
       return {
         success: true,
         messageId: message.id,
@@ -135,7 +138,7 @@ function createTransferMcpServer({ credentials, clientAddress, origin, io }) {
       );
       return {
         sessionId: credentials.sessionId,
-        messages: messages.map((message) => describeMessage(message, origin)),
+        messages: messages.map((message) => describeMessage(message, baseUrl)),
       };
     }
   );
@@ -213,7 +216,7 @@ export function createTransferMcpHandler({ getIo }) {
         requestInfo.headers.get("authorization")
       ),
       clientAddress: authInfo.extra.clientAddress,
-      origin: authInfo.extra.origin,
+      baseUrl: authInfo.extra.baseUrl,
       io: getIo(),
     })
   );
