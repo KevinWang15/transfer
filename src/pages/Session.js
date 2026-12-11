@@ -5,13 +5,17 @@ import {
   arrowDownOutline,
   attachOutline,
   cloudUploadOutline,
+  copyOutline,
   imagesOutline,
+  keyOutline,
   lockClosedOutline,
+  qrCodeOutline,
   refreshOutline,
   sendOutline,
   shareSocialOutline,
   shieldCheckmarkOutline,
   terminalOutline,
+  timeOutline,
   trashOutline,
 } from "ionicons/icons/index.js";
 
@@ -37,6 +41,7 @@ import {
   updateLocalDeliveryStatus,
 } from "../utils/messageState.js";
 import { DRAFT_PREFIX, isRemembered } from "../utils/keyStore.js";
+import { layoutMessages } from "../utils/messageGroups.js";
 import { sessionUrl } from "../utils/sessionLinks.js";
 import {
   createQueuedUploads,
@@ -48,6 +53,7 @@ import { installSessionViewport } from "../utils/viewport.js";
 import "./Session.scss";
 
 const ACCESS_ERRORS = new Set(["INCORRECT_PASSWORD", "ROOM_NOT_FOUND"]);
+const SEND_MODIFIER = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
 class Session extends React.Component {
   socket = null;
@@ -809,23 +815,34 @@ class Session extends React.Component {
     const { messages, deletingMessageIds } = this.state;
     return (
       <div className="session-message-list">
-        <div className="message-day-divider">
-          <span>
-            <IonIcon icon={shieldCheckmarkOutline} aria-hidden="true" />
-            Messages and files are end-to-end encrypted
-          </span>
-        </div>
-        {messages.map((message) => (
-          <Message
-            message={message}
-            key={message.clientId || message.id}
-            vault={this.vault}
-            onRetry={this.retryTextMessage}
-            onEdit={this.editFailedMessage}
-            onDelete={this.deleteMessage}
-            deleting={deletingMessageIds.includes(message.id)}
-          />
-        ))}
+        <p className="session-encryption-note">
+          <IonIcon icon={shieldCheckmarkOutline} aria-hidden="true" />{" "}
+          End-to-end encrypted. Only devices with the session password can read
+          these messages and files.
+        </p>
+        {layoutMessages(messages).map((item) =>
+          item.type === "day" ? (
+            <div
+              className="message-day-divider"
+              role="separator"
+              key={item.key}
+            >
+              <span>{item.label}</span>
+            </div>
+          ) : (
+            <Message
+              message={item.message}
+              key={item.message.clientId || item.message.id}
+              groupStart={item.groupStart}
+              groupEnd={item.groupEnd}
+              vault={this.vault}
+              onRetry={this.retryTextMessage}
+              onEdit={this.editFailedMessage}
+              onDelete={this.deleteMessage}
+              deleting={deletingMessageIds.includes(item.message.id)}
+            />
+          )
+        )}
       </div>
     );
   }
@@ -883,7 +900,8 @@ class Session extends React.Component {
                   onClick={this.copySessionLink}
                   title="Copy session link"
                 >
-                  {sessionId}
+                  <span>{sessionId}</span>
+                  <IonIcon icon={copyOutline} aria-hidden="true" />
                 </button>
               </h1>
             </div>
@@ -968,34 +986,62 @@ class Session extends React.Component {
               this.renderMessages()
             ) : (
               <div className="session-empty-state">
-                <div className="empty-state-icon" aria-hidden="true">
-                  <IonIcon icon={cloudUploadOutline} />
+                <div className="empty-dropzone">
+                  <div className="empty-state-icon" aria-hidden="true">
+                    <IonIcon icon={cloudUploadOutline} />
+                  </div>
+                  <h2>Send the first file</h2>
+                  <p>
+                    Drop files anywhere on this page, paste an image, or write a
+                    note below.
+                  </p>
+                  <div className="empty-state-actions">
+                    <button
+                      type="button"
+                      className="button is-primary"
+                      onClick={this.sendFile}
+                    >
+                      <IonIcon icon={attachOutline} aria-hidden="true" />
+                      Choose files
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={this.shareSession}
+                    >
+                      <IonIcon icon={qrCodeOutline} aria-hidden="true" />
+                      Open on another device
+                    </button>
+                  </div>
                 </div>
-                <span className="empty-state-eyebrow">Ready</span>
-                <h2>Nothing here yet</h2>
-                <p>
-                  Drop a file, paste an image, or write a note. Everything is
-                  encrypted on this device first; other devices need the session
-                  password to read it.
-                </p>
-                <div className="empty-state-actions">
-                  <button
-                    type="button"
-                    className="button is-primary"
-                    onClick={this.sendFile}
-                  >
-                    <IonIcon icon={attachOutline} aria-hidden="true" />
-                    Choose files
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={this.shareSession}
-                  >
-                    <IonIcon icon={shareSocialOutline} aria-hidden="true" />
-                    Open on another device
-                  </button>
-                </div>
+                <ul className="empty-state-facts">
+                  <li>
+                    <IonIcon icon={lockClosedOutline} aria-hidden="true" />
+                    <span>
+                      <strong>Encrypted here</strong>
+                      Before anything is uploaded
+                    </span>
+                  </li>
+                  <li>
+                    <IonIcon icon={keyOutline} aria-hidden="true" />
+                    <span>
+                      <strong>Password to read</strong>
+                      The link alone isn’t enough
+                    </span>
+                  </li>
+                  {retentionDays !== null && (
+                    <li>
+                      <IonIcon icon={timeOutline} aria-hidden="true" />
+                      <span>
+                        <strong>
+                          Gone after {retentionDays}{" "}
+                          {retentionDays === 1 ? "day" : "days"}
+                        </strong>
+                        Or delete items any time
+                      </span>
+                    </li>
+                  )}
+                </ul>
               </div>
             )}
           </div>
@@ -1027,7 +1073,7 @@ class Session extends React.Component {
                 ref={this.textareaRef}
                 rows="1"
                 value={this.state.textboxText}
-                placeholder="Write a message or paste an image…"
+                placeholder="Write a message…"
                 aria-label="Message"
                 onPaste={this.handlePaste}
                 onKeyDown={(event) => {
@@ -1060,7 +1106,8 @@ class Session extends React.Component {
                   Encrypted on this device
                 </span>
                 <span className="keyboard-hint">
-                  <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send
+                  <kbd>{SEND_MODIFIER}</kbd>
+                  <kbd>Enter</kbd> to send
                 </span>
                 {(sendingCount > 0 || failedCount > 0) && (
                   <span

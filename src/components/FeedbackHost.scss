@@ -172,6 +172,19 @@ body.session-viewport .feedback-toast-region {
     width: min(440px, calc(100vw - 32px));
   }
 
+  // Image viewer: as large as the screen allows.
+  &.size-media {
+    width: fit-content;
+    min-width: min(520px, calc(100vw - 32px));
+    max-width: min(1280px, calc(100vw - 32px));
+
+    .feedback-dialog-surface {
+      max-height: calc(
+        100dvh - 32px - var(--safe-area-top) - var(--safe-area-bottom)
+      );
+    }
+  }
+
   &::backdrop {
     background: rgba(0, 0, 0, 0.82);
     animation: feedback-fade-in 180ms ease;
@@ -351,12 +364,16 @@ body.session-viewport .feedback-toast-region {
     object-fit: contain;
   }
 
+  // A checkerboard behind the image shows transparent areas.
   &.lightbox {
-    padding: 10px;
+    padding: 0;
 
     img {
-      max-height: calc(70vh - 20px);
-      border-radius: var(--radius-sm);
+      max-height: calc(
+        100dvh - 252px - var(--safe-area-top) - var(--safe-area-bottom)
+      );
+      background: repeating-conic-gradient(#121212 0 25%, #0a0a0a 0 50%) 0 0 /
+        20px 20px;
     }
   }
 }
@@ -440,8 +457,10 @@ body.session-viewport .feedback-toast-region {
   // Bottom sheet on phones.
   .feedback-dialog,
   .feedback-dialog.size-wide,
-  .feedback-dialog.size-compact {
+  .feedback-dialog.size-compact,
+  .feedback-dialog.size-media {
     width: calc(100vw - 20px);
+    min-width: 0;
     margin: auto 10px max(10px, var(--safe-area-bottom));
   }
 

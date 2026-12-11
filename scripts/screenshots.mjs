@@ -98,14 +98,71 @@ try {
   );
   await shot(phone, "08-mobile-session");
 
-  await phone.type("textarea", "Got it on my phone 👍");
+  // The headless browser has no emoji font, so the samples avoid emoji.
+  await phone.type("textarea", "Got it on my phone, thanks.");
+  await phone.press("Enter", { modifiers: 2 });
+  await phone.type(
+    "textarea",
+    [
+      "Build finished. Checksums:",
+      "",
+      "transfer-2.0.0.dmg   9f2c 41aa 07be 1d3e",
+      "transfer-2.0.0.zip   b81e 6c09 d4f2 a77c",
+      "",
+      "Notes: https://example.com/releases/2.0",
+    ].join("\n")
+  );
   await phone.press("Enter", { modifiers: 2 });
   await desktop.waitFor(
-    "document.querySelectorAll('.message').length === 4",
-    "live message",
+    "document.querySelectorAll('.message:not(.delivery-sending)').length === 5",
+    "live messages",
     15000
   );
   await shot(desktop, "09-desktop-live-update");
+  await shot(phone, "09-mobile-conversation");
+
+  // An upload in progress: let a few chunks through, then hold the rest.
+  const held = [];
+  let allowed = 0;
+  let releasing = false;
+  desktop.on("Fetch.requestPaused", ({ requestId }) => {
+    if (releasing || allowed < 3) {
+      allowed += 1;
+      desktop.send("Fetch.continueRequest", { requestId }).catch(() => {});
+    } else {
+      held.push(requestId);
+    }
+  });
+  await desktop.send("Fetch.enable", {
+    patterns: [{ urlPattern: "*/uploads/*/chunks/*" }],
+  });
+  await addFiles(desktop, [
+    ["pattern", 48 * 1024 * 1024, "launch-film.mov"],
+    ["pattern", 6 * 1024 * 1024, "press-kit.zip"],
+  ]);
+  await desktop.waitFor(
+    "Number(document.querySelector('.upload-current-track')?.getAttribute('aria-valuenow') || 0) > 5",
+    "upload progress",
+    30000
+  );
+  await shot(desktop, "13-uploading");
+  releasing = true;
+  await Promise.all(
+    held.map((requestId) =>
+      desktop.send("Fetch.continueRequest", { requestId }).catch(() => {})
+    )
+  );
+  await desktop.send("Fetch.disable");
+  await desktop.waitFor(
+    "document.querySelectorAll('.message-file').length === 4",
+    "uploads to finish",
+    60000
+  );
+  await desktop.waitFor(
+    "!document.querySelector('.upload-progress-panel')",
+    "upload panel to close",
+    15000
+  );
 
   await desktop.click(".session-actions .button.is-primary");
   await desktop.waitFor("!!document.querySelector('.share-qr img')");

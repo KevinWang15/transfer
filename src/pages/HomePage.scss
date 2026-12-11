@@ -85,8 +85,9 @@
   color: var(--text-primary);
   font-size: clamp(42px, 4.7vw, 68px);
   font-weight: 720;
-  letter-spacing: -0.05em;
+  letter-spacing: -0.035em;
   line-height: 1.02;
+  text-wrap: balance;
 
   span {
     display: block;
@@ -101,6 +102,7 @@
   color: var(--text-secondary);
   font-size: clamp(16px, 1.35vw, 19px);
   line-height: 1.65;
+  text-wrap: pretty;
 }
 
 .home-actions {

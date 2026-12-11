@@ -274,6 +274,13 @@ export default function UnlockScreen({
             </>
           )}
 
+          {error && (
+            <p id={errorId} className="unlock-error" role="alert">
+              <IonIcon icon={alertCircleOutline} aria-hidden="true" />
+              {error}
+            </p>
+          )}
+
           <label className="unlock-remember">
             <input
               type="checkbox"
@@ -286,13 +293,6 @@ export default function UnlockScreen({
               shared computers.
             </span>
           </label>
-
-          {error && (
-            <p id={errorId} className="unlock-error" role="alert">
-              <IonIcon icon={alertCircleOutline} aria-hidden="true" />
-              {error}
-            </p>
-          )}
 
           <button
             type="submit"

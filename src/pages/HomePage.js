@@ -4,8 +4,8 @@ import { IonIcon } from "@ionic/react";
 import {
   arrowForwardOutline,
   closeOutline,
-  documentOutline,
   enterOutline,
+  filmOutline,
   flashOutline,
   keyOutline,
   lockClosedOutline,
@@ -165,7 +165,7 @@ export default function HomePage() {
               <div className="visual-label">What your devices see</div>
               <div className="visual-file">
                 <span className="visual-file-icon">
-                  <IonIcon icon={documentOutline} />
+                  <IonIcon icon={filmOutline} />
                 </span>
                 <span className="visual-file-copy">
                   <strong>launch-film.mov</strong>
