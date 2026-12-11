@@ -157,19 +157,17 @@ kbd {
 }
 
 .brand-mark {
-  display: inline-grid;
-  width: 36px;
-  height: 36px;
+  display: inline-block;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
-  place-items: center;
-  color: #050505;
-  background: var(--accent);
-  border-radius: var(--radius);
+  border-radius: 22%;
   box-shadow: 3px 3px 0 var(--accent-shadow);
 
-  ion-icon {
-    width: 21px;
-    height: 21px;
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 }
 
