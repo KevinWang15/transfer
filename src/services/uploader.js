@@ -7,10 +7,28 @@ import {
   plaintextChunkLength,
   totalChunksFor,
 } from "../crypto/fileCrypto.js";
+import { isRemembered, UPLOAD_RESUME_PREFIX } from "../utils/keyStore.js";
 import { UploadProgressTracker } from "../utils/uploadProgress.js";
 
 const MAX_ATTEMPTS = 5;
-const RESUME_PREFIX = "transfer.upload.";
+// Resume records hold the file key, so they persist only for sessions this
+// browser remembers; otherwise they last as long as the page.
+const pageResumeRecords = new Map();
+
+function resumeStore(sessionId) {
+  if (isRemembered(sessionId)) {
+    try {
+      return window.localStorage;
+    } catch {
+      // Fall back to this page only.
+    }
+  }
+  return {
+    getItem: (key) => pageResumeRecords.get(key) ?? null,
+    setItem: (key, value) => pageResumeRecords.set(key, value),
+    removeItem: (key) => pageResumeRecords.delete(key),
+  };
+}
 
 function resumeKey(sessionId, file, name) {
   const descriptor = JSON.stringify([
@@ -24,28 +42,28 @@ function resumeKey(sessionId, file, name) {
     hash ^= descriptor.charCodeAt(index);
     hash = Math.imul(hash, 16777619);
   }
-  return `${RESUME_PREFIX}${(hash >>> 0).toString(16)}`;
+  return `${UPLOAD_RESUME_PREFIX}${(hash >>> 0).toString(16)}`;
 }
 
-function loadResume(key) {
+function loadResume(store, key) {
   try {
-    return JSON.parse(window.localStorage.getItem(key) || "null");
+    return JSON.parse(store.getItem(key) || "null");
   } catch {
     return null;
   }
 }
 
-function saveResume(key, value) {
+function saveResume(store, key, value) {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    store.setItem(key, JSON.stringify(value));
   } catch {
     // Without storage, an interrupted upload restarts from the beginning.
   }
 }
 
-function clearResume(key) {
+function clearResume(store, key) {
   try {
-    window.localStorage.removeItem(key);
+    store.removeItem(key);
   } catch {
     // Nothing else to do.
   }
@@ -121,12 +139,13 @@ export async function uploadFile(vault, file, { name, onProgress }) {
     const config = await ApiClient.getConfig();
     const chunkSize = chooseChunkSize(file.size, config.uploads.chunkSize);
     const concurrency = Math.max(1, Math.min(8, config.uploads.concurrency));
+    const store = resumeStore(sessionId);
     const storageKey = resumeKey(sessionId, file, name);
 
-    let record = loadResume(storageKey);
+    let record = loadResume(store, storageKey);
     if (!usableResumeRecord(record, file, { name, sessionId })) {
       record = newResumeRecord(file, { name, sessionId, chunkSize });
-      saveResume(storageKey, record);
+      saveResume(store, storageKey, record);
     }
 
     const initialize = () =>
@@ -145,11 +164,11 @@ export async function uploadFile(vault, file, { name, onProgress }) {
         throw error;
       }
       record = newResumeRecord(file, { name, sessionId, chunkSize });
-      saveResume(storageKey, record);
+      saveResume(store, storageKey, record);
       state = await initialize();
     }
     if (state.completed) {
-      clearResume(storageKey);
+      clearResume(store, storageKey);
       progress.complete();
       return state.message;
     }
@@ -259,7 +278,7 @@ export async function uploadFile(vault, file, { name, onProgress }) {
         envelope,
       })
     );
-    clearResume(storageKey);
+    clearResume(store, storageKey);
     progress.complete();
     return result.message;
   } catch (error) {

@@ -22,8 +22,9 @@ export class MessageTooLargeError extends Error {
   }
 }
 
-function additionalData(roomId) {
-  return utf8(`${CRYPTO_LABELS.message}\n${roomId}`);
+// Binds each envelope to its format version and its session.
+function additionalData(version, roomId) {
+  return utf8(`${CRYPTO_LABELS.message}\n${version}\n${roomId}`);
 }
 
 export function paddedLength(length) {
@@ -57,7 +58,11 @@ function unpad(padded) {
 export async function sealMessage(messageKey, roomId, payload) {
   const iv = randomBytes(GCM_IV_BYTES);
   const ciphertext = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: additionalData(roomId) },
+    {
+      name: "AES-GCM",
+      iv,
+      additionalData: additionalData(MESSAGE_ENVELOPE_VERSION, roomId),
+    },
     messageKey,
     pad(JSON.stringify(payload))
   );
@@ -82,7 +87,7 @@ export async function openMessage(messageKey, roomId, envelope) {
     {
       name: "AES-GCM",
       iv: bytes.subarray(1, 1 + GCM_IV_BYTES),
-      additionalData: additionalData(roomId),
+      additionalData: additionalData(bytes[0], roomId),
     },
     messageKey,
     bytes.subarray(1 + GCM_IV_BYTES)

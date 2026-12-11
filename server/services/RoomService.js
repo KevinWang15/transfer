@@ -8,10 +8,10 @@ import {
 } from "../../src/shared/protocol.js";
 import config from "../config.js";
 import { get, run } from "../database.js";
+import { addressGroup } from "../utils/clientAddress.js";
 import { HttpError } from "../utils/httpError.js";
 
 const TOUCH_INTERVAL_MS = 60 * 1000;
-const failures = new Map();
 
 function verifierFor(token) {
   return crypto.createHash("sha256").update(token, "utf8").digest();
@@ -28,23 +28,31 @@ export function bearerToken(header) {
   return match && ACCESS_TOKEN_PATTERN.test(match[1]) ? match[1] : null;
 }
 
-function failureKey(roomId, clientAddress) {
-  return `${clientAddress || "unknown"}|${roomId}`;
+// Wrong-password limiting, per client (IPv6 grouped by /64) and session.
+// An attempt counts from the moment it starts, so a burst of concurrent
+// guesses can't slip past the limit before the first one is judged; it stops
+// counting only if it turns out to be correct.
+const attempts = new Map();
+
+function attemptKey(roomId, clientAddress) {
+  return `${addressGroup(clientAddress)}|${roomId}`;
 }
 
-function activeFailures(key, now = Date.now()) {
+function activeAttempts(key, now = Date.now()) {
   const windowStart = now - config.auth.failureWindow * 1000;
-  const recent = (failures.get(key) || []).filter((time) => time > windowStart);
-  if (recent.length) failures.set(key, recent);
-  else failures.delete(key);
+  const recent = (attempts.get(key) || []).filter(
+    (attempt) => attempt.time > windowStart
+  );
+  if (recent.length) attempts.set(key, recent);
+  else attempts.delete(key);
   return recent;
 }
 
 function assertNotLimited(key) {
-  const recent = activeFailures(key);
+  const recent = activeAttempts(key);
   if (recent.length >= config.auth.maxFailures) {
     const retryAfter = Math.ceil(
-      (recent[0] + config.auth.failureWindow * 1000 - Date.now()) / 1000
+      (recent[0].time + config.auth.failureWindow * 1000 - Date.now()) / 1000
     );
     throw new HttpError(
       429,
@@ -53,15 +61,28 @@ function assertNotLimited(key) {
       { retryAfter: Math.max(1, retryAfter) }
     );
   }
+  return recent;
 }
 
-function recordFailure(key) {
-  failures.set(key, [...activeFailures(key), Date.now()]);
+function beginAttempt(key) {
+  const recent = assertNotLimited(key);
+  const attempt = { time: Date.now() };
+  attempts.set(key, [...recent, attempt]);
+  return {
+    // A correct or inconclusive attempt is not a failed guess.
+    release() {
+      const list = attempts.get(key);
+      if (!list) return;
+      const remaining = list.filter((entry) => entry !== attempt);
+      if (remaining.length) attempts.set(key, remaining);
+      else attempts.delete(key);
+    },
+  };
 }
 
 // Bound the limiter's memory if many distinct clients fail once and leave.
 const sweep = setInterval(() => {
-  for (const key of failures.keys()) activeFailures(key);
+  for (const key of attempts.keys()) activeAttempts(key);
 }, 60 * 1000);
 sweep.unref();
 
@@ -112,37 +133,43 @@ export async function createRoom(roomId, { salt, kdf, token }) {
 // Lets callers refuse a locked-out client before doing expensive work, such
 // as deriving keys from a password.
 export function assertAttemptAllowed(roomId, clientAddress) {
-  assertNotLimited(failureKey(roomId, clientAddress));
+  assertNotLimited(attemptKey(roomId, clientAddress));
 }
 
 export async function authenticate(roomId, token, clientAddress) {
   assertRoomId(roomId);
-  const key = failureKey(roomId, clientAddress);
-  assertNotLimited(key);
-  const room = await findRoom(roomId);
-  if (!room) {
-    throw new HttpError(404, "ROOM_NOT_FOUND", "This session does not exist");
+  // A request without credentials is not a guess. Counting it would let any
+  // web page lock users out with a few image tags.
+  if (!token) {
+    throw new HttpError(401, "UNAUTHORIZED", "A session key is required");
   }
-  const expected = Buffer.from(room.verifier);
-  const actual = verifierFor(token || "");
-  if (
-    !token ||
-    expected.length !== actual.length ||
-    !crypto.timingSafeEqual(expected, actual)
-  ) {
-    recordFailure(key);
-    throw new HttpError(401, "INCORRECT_PASSWORD", "Incorrect password");
+  const attempt = beginAttempt(attemptKey(roomId, clientAddress));
+  let failed = false;
+  try {
+    const room = await findRoom(roomId);
+    if (!room) {
+      throw new HttpError(404, "ROOM_NOT_FOUND", "This session does not exist");
+    }
+    const expected = Buffer.from(room.verifier);
+    const actual = verifierFor(token);
+    if (
+      expected.length !== actual.length ||
+      !crypto.timingSafeEqual(expected, actual)
+    ) {
+      failed = true;
+      throw new HttpError(401, "INCORRECT_PASSWORD", "Incorrect password");
+    }
+    const now = Date.now();
+    if (now - room.last_active_at > TOUCH_INTERVAL_MS) {
+      await run("update rooms set last_active_at = ? where id = ?", [
+        now,
+        roomId,
+      ]);
+    }
+    return room;
+  } finally {
+    if (!failed) attempt.release();
   }
-  failures.delete(key);
-
-  const now = Date.now();
-  if (now - room.last_active_at > TOUCH_INTERVAL_MS) {
-    await run("update rooms set last_active_at = ? where id = ?", [
-      now,
-      roomId,
-    ]);
-  }
-  return room;
 }
 
 export function requireRoom(request, response, next) {

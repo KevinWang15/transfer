@@ -2,7 +2,7 @@
  *
  * The page registers a download (file key, chunk layout, and the session
  * access token) over a MessageChannel, then navigates a hidden frame to
- * /__transfer/download/<id>/<name>. This worker answers that navigation with
+ * /__transfer/download/<id>. This worker answers that navigation with
  * a stream that fetches the ciphertext and decrypts it chunk by chunk, so the
  * browser saves the plaintext straight to disk. Keep the chunk format in sync
  * with src/crypto/fileCrypto.js and CRYPTO_LABELS.chunk.

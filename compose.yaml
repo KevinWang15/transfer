@@ -23,6 +23,8 @@ services:
     command: ["node", "--watch", "server/index.js"]
     environment:
       DATA_DIR: /data
+      # The development UI is served from another port, so allow its origin.
+      ALLOWED_ORIGINS: "${TRANSFER_ALLOWED_ORIGINS:-http://localhost:3000}"
     volumes:
       - ./package.json:/app/package.json:ro
       - ./server:/app/server

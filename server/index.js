@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import proxyaddr from "proxy-addr";
 import fs from "fs";
 import http from "http";
 import path from "path";
@@ -44,11 +45,14 @@ app.disable("x-powered-by");
 app.set("trust proxy", config.trustProxy);
 
 const httpServer = http.createServer(app);
-// Every request is authorized by a bearer token, never by cookies, so allowing
-// any origin does not expose sessions to cross-site requests. The development
-// UI (port 3000) relies on this to call the API.
+// Requests are authorized by bearer tokens, never cookies. Cross-origin
+// access is limited to ALLOWED_ORIGINS (such as the development UI) so other
+// sites' pages can't send guesses from a visitor's browser.
+const corsOrigins = config.allowedOrigins.length
+  ? config.allowedOrigins
+  : false;
 const io = new SocketIOServer(httpServer, {
-  cors: { origin: true, credentials: false },
+  cors: { origin: corsOrigins, credentials: false },
   maxHttpBufferSize: 64 * 1024,
 });
 
@@ -93,7 +97,7 @@ app.all("/mcp", (request, response) => {
 });
 
 const api = express.Router();
-api.use(cors({ maxAge: 600 }));
+api.use(cors({ origin: corsOrigins, maxAge: 600 }));
 api.use(express.json({ limit: "1mb" }));
 api.use((request, response, next) => {
   response.set("Cache-Control", "no-store");
@@ -295,14 +299,10 @@ if (fs.existsSync(frontendRoot)) {
   });
 }
 
+// The same client address Express computes for HTTP requests (request.ip),
+// honoring TRUST_PROXY.
 function socketAddress(socket) {
-  if (config.trustProxy) {
-    const forwarded = socket.handshake.headers["x-forwarded-for"];
-    if (typeof forwarded === "string" && forwarded) {
-      return forwarded.split(",")[0].trim();
-    }
-  }
-  return socket.handshake.address;
+  return proxyaddr(socket.request, app.get("trust proxy fn"));
 }
 
 io.use((socket, next) => {

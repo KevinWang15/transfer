@@ -94,9 +94,9 @@ export async function streamDownload({
       if (data?.type === "registered") {
         frame.hidden = true;
         frame.title = "File download";
-        frame.src = `${DOWNLOAD_PATH_PREFIX}${id}/${encodeURIComponent(
-          filename
-        )}`;
+        // The worker names the file via Content-Disposition, so the URL
+        // carries only the one-time ID, never the decrypted filename.
+        frame.src = `${DOWNLOAD_PATH_PREFIX}${id}`;
         document.body.appendChild(frame);
       } else if (data?.type === "started") {
         started = true;

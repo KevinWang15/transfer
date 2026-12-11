@@ -328,7 +328,14 @@ export default function UnlockScreen({
 
 export function SessionStatusScreen({ sessionId, status, error, onRetry }) {
   const content =
-    status === "unsupported"
+    status === "invalid"
+      ? {
+          icon: warningOutline,
+          title: "This isn't a valid session link",
+          description:
+            "Session IDs have up to 128 characters, without spaces, slashes, or colons. Check the link you were given.",
+        }
+      : status === "unsupported"
       ? {
           icon: warningOutline,
           title: "Encryption isn't available here",

@@ -35,6 +35,7 @@ import {
   removeLocalMessage,
   updateLocalDeliveryStatus,
 } from "../utils/messageState.js";
+import { DRAFT_PREFIX, isRemembered } from "../utils/keyStore.js";
 import { sessionUrl } from "../utils/sessionLinks.js";
 import {
   createQueuedUploads,
@@ -188,9 +189,11 @@ class Session extends React.Component {
   removeDragDropListener = () => {};
 
   draftStorageKey = (sessionId = this.sessionId) =>
-    `transfer.draft.${sessionId}`;
+    `${DRAFT_PREFIX}${sessionId}`;
 
+  // Drafts stay on this device, and only for sessions it remembers.
   loadDraft = (sessionId) => {
+    if (!isRemembered(sessionId)) return "";
     try {
       return window.localStorage.getItem(this.draftStorageKey(sessionId)) || "";
     } catch {
@@ -198,8 +201,8 @@ class Session extends React.Component {
     }
   };
 
-  // Drafts stay on this device; they are never sent until you press send.
   persistDraft = (text) => {
+    if (!isRemembered(this.sessionId)) return;
     try {
       const key = this.draftStorageKey();
       if (text) window.localStorage.setItem(key, text);

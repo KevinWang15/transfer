@@ -53,9 +53,10 @@ async function createSession(api, name, password = "correct horse battery") {
   return { roomId, ...keys };
 }
 
-function connect(base, auth) {
+function connect(base, auth, extraHeaders) {
   const socket = io(base, {
     auth,
+    extraHeaders,
     transports: ["websocket"],
     reconnection: false,
   });
@@ -474,4 +475,59 @@ test("repeated wrong passwords are rate limited and retention caps history", asy
     [1, 2]
   );
   assert.ok(messageKey);
+});
+
+test("only real guesses count, concurrently, per client behind a proxy", async (t) => {
+  const server = await startServer({
+    AUTH_MAX_FAILURES: "3",
+    TRUST_PROXY: "1",
+  });
+  t.after(() => server.close());
+  const api = client(server.base);
+  const { roomId, token } = await createSession(api, "limiter-room");
+  const wrong = await deriveSessionKeys("not the password", parameters);
+
+  // Requests without credentials (such as image tags on another site) are
+  // refused but don't count toward the limit.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    assert.equal((await api("GET", `rooms/${roomId}/messages`)).status, 401);
+  }
+  assert.equal(
+    (await api("GET", `rooms/${roomId}/messages`, { token })).status,
+    200
+  );
+
+  // A burst of concurrent wrong guesses can't exceed the limit, and a forged
+  // left-hand X-Forwarded-For entry doesn't give each one a fresh budget: the
+  // client is the address the trusted proxy appended.
+  const results = await Promise.all(
+    Array.from({ length: 12 }, (_, index) =>
+      api("GET", `rooms/${roomId}/messages`, {
+        token: wrong.token,
+        headers: { "X-Forwarded-For": `10.0.0.${index}, 203.0.113.7` },
+      })
+    )
+  );
+  const statuses = results.map((result) => result.status);
+  assert.equal(statuses.filter((status) => status === 401).length, 3);
+  assert.equal(statuses.filter((status) => status === 429).length, 9);
+
+  await assert.rejects(
+    connect(
+      server.base,
+      { roomId, token: wrong.token },
+      {
+        "X-Forwarded-For": "10.9.9.9, 203.0.113.7",
+      }
+    ),
+    (error) => error.data?.code === "TOO_MANY_ATTEMPTS"
+  );
+  const otherClient = await connect(
+    server.base,
+    { roomId, token },
+    {
+      "X-Forwarded-For": "198.51.100.4",
+    }
+  );
+  otherClient.close();
 });

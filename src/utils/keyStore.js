@@ -1,10 +1,17 @@
 // Remembers unlocked sessions on this device.
 //
 // The password itself is never stored. We keep the PBKDF2 output instead,
-// which unlocks this one session without the slow derivation step and is
-// useless for guessing the password or opening any other session.
+// which unlocks this one session without the slow derivation step and can't
+// open any other session. It can still be used to test password guesses
+// offline, so anyone with this browser profile could try to recover a weak
+// password.
+//
+// Drafts and upload-resume records (which hold file keys) are kept in this
+// browser only while the session is remembered, and are deleted with it.
 
 export const KEY_STORAGE_KEY = "transfer.sessions";
+export const DRAFT_PREFIX = "transfer.draft.";
+export const UPLOAD_RESUME_PREFIX = "transfer.upload.";
 const memoryKeys = new Map();
 
 function storage() {
@@ -56,7 +63,7 @@ export function saveSessionKey(sessionId, record, { remember = true } = {}) {
     kdf: record.kdf,
     savedAt: Date.now(),
   };
-  forgetSessionKey(sessionId);
+  removeKey(sessionId);
   if (remember) {
     try {
       writeAll({ ...readAll(), [sessionId]: value });
@@ -82,7 +89,32 @@ export function touchSessionKey(sessionId) {
   }
 }
 
-export function forgetSessionKey(sessionId) {
+export function isRemembered(sessionId) {
+  return validRecord(readAll()[sessionId]);
+}
+
+function forgetSessionData(sessionId) {
+  const store = storage();
+  if (!store) return;
+  try {
+    store.removeItem(`${DRAFT_PREFIX}${sessionId}`);
+    for (let index = store.length - 1; index >= 0; index -= 1) {
+      const key = store.key(index);
+      if (!key?.startsWith(UPLOAD_RESUME_PREFIX)) continue;
+      try {
+        if (JSON.parse(store.getItem(key))?.sessionId === sessionId) {
+          store.removeItem(key);
+        }
+      } catch {
+        store.removeItem(key);
+      }
+    }
+  } catch {
+    // Nothing else can be done when storage is unavailable.
+  }
+}
+
+function removeKey(sessionId) {
   memoryKeys.delete(sessionId);
   const records = readAll();
   if (!Object.prototype.hasOwnProperty.call(records, sessionId)) return;
@@ -92,6 +124,13 @@ export function forgetSessionKey(sessionId) {
   } catch {
     // Nothing else can be done when storage is unavailable.
   }
+}
+
+// Locks the session on this device: drops its key and everything stored
+// alongside it.
+export function forgetSessionKey(sessionId) {
+  removeKey(sessionId);
+  forgetSessionData(sessionId);
 }
 
 export function listRememberedSessions() {

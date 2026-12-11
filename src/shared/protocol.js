@@ -44,7 +44,9 @@ export const KDF_DEFAULTS = Object.freeze({
   iterations: 600000,
 });
 const KDF_MIN_ITERATIONS = 100000;
-const KDF_MAX_ITERATIONS = 10000000;
+// The server derives keys for the command-line API, so this also bounds the
+// CPU one request can cost.
+const KDF_MAX_ITERATIONS = 2000000;
 
 // AES-GCM: 12-byte IV prefix and 16-byte authentication tag suffix.
 export const GCM_IV_BYTES = 12;

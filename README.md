@@ -60,8 +60,13 @@ Browsers only provide the encryption APIs Transfer needs on secure origins, so
 anywhere other than `localhost` you must serve Transfer over **HTTPS**. Put it
 behind a reverse proxy that terminates TLS, forwards WebSockets (for
 Socket.IO), and allows request bodies of at least the maximum chunk size plus
-a few KiB. If the proxy sets `X-Forwarded-For`, set `TRUST_PROXY` so failed
-password attempts are counted per client rather than per proxy.
+a few KiB, and that passes the original `Host` header.
+
+If the proxy sets `X-Forwarded-For`, set `TRUST_PROXY` to the number of proxies
+in front of Transfer (usually `1`) or their addresses, so wrong-password
+attempts are counted per client rather than per proxy. Avoid `TRUST_PROXY=true`
+unless your proxy replaces `X-Forwarded-For`: it trusts the leftmost entry,
+which clients can forge.
 
 ## Security model
 
@@ -93,10 +98,15 @@ the session ID itself, so it can appear in web server or proxy logs. The ID is a
 - **The password is the only secret.** Someone holding a copy of the database
   can try passwords offline against the stored hash, slowed only by PBKDF2.
   Use a long, unique password; the suggested ones have about 115 bits of
-  entropy. Online guessing is rate limited (by default 10 failures per client
-  and session every 10 minutes).
+  entropy. Online guessing is rate limited per client and session. The default
+  is deliberately generous (1,000 wrong passwords per minute), because behind
+  a gateway without `TRUST_PROXY` every client shares one address; tighten
+  `AUTH_MAX_FAILURES` if you can.
 - **Passwords can't be changed or recovered.** Anyone who knows the password
   can read, post, delete items, or clear the session.
+- **Members aren't authenticated to each other.** Everyone in a session shares
+  one key, so anyone with the password can post under any device name,
+  including one that shows as "You" on another device.
 - **The command-line API and MCP receive the password.** Scripts and agents
   can't run the browser's encryption, so they send the session password to the
   server, which encrypts and decrypts on their behalf. The server uses it only
@@ -109,13 +119,17 @@ the session ID itself, so it can appear in web server or proxy logs. The ID is a
   that captures passwords. Self-host it, serve it over HTTPS, and keep it
   patched. Production pages send a strict Content-Security-Policy.
 - **Remembered sessions.** "Remember on this device" stores a derived key in
-  `localStorage` (`transfer.sessions`). It can't reveal the password or open
-  other sessions, but anyone with access to that browser profile can open the
-  session. Turn it off on shared computers.
+  `localStorage` (`transfer.sessions`), plus drafts and the keys of
+  interrupted uploads. It can't open other sessions, but anyone with access to
+  that browser profile can open this one, and could use the key to test
+  password guesses offline. Turn it off on shared computers. With it off,
+  nothing is kept after the page closes; **Lock** deletes it all.
 - **Choosing your own session ID.** Random IDs can't be guessed. If you create
   a session with a memorable ID through **Join a session**, someone else could
   create it first with their own password; you would then see a password
-  prompt for a session you didn't create.
+  prompt for a session you didn't create. The same applies to any session
+  that expires after sitting idle and empty: anyone who knows its ID can
+  re-create it, and remembered devices then ask for the new password.
 
 ## Command-line API
 
@@ -226,7 +240,8 @@ session re-creates it with the same password the next time it opens.
 | --------------------------------- | ---------: | ------------------------------------------------------------------ |
 | `PORT`                            |     `6611` | HTTP server port                                                   |
 | `DATA_DIR`                        |     `data` | Database and file storage directory                                |
-| `TRUST_PROXY`                     |    `false` | Express `trust proxy` setting (`true`, hop count, or list)         |
+| `TRUST_PROXY`                     |    `false` | Proxies to trust for client addresses: hop count (`1`) or list     |
+| `ALLOWED_ORIGINS`                 |          — | Extra origins allowed to call the browser API (comma-separated)    |
 | `MESSAGE_RETENTION_COUNT`         |      `100` | Items kept per session                                             |
 | `MESSAGE_RETENTION_SECONDS`       |   `259200` | Maximum item age, and idle time before an empty session is deleted |
 | `MESSAGE_PRUNE_INTERVAL_SECONDS`  |       `60` | Retention sweep interval                                           |
@@ -235,8 +250,8 @@ session re-creates it with the same password the next time it opens.
 | `UPLOAD_CONCURRENCY`              |        `3` | Parallel chunk uploads per file                                    |
 | `UPLOAD_STALE_TTL_SECONDS`        |   `259200` | Age at which abandoned upload chunks are deleted                   |
 | `UPLOAD_CLEANUP_INTERVAL_SECONDS` |     `3600` | Stale-upload sweep interval                                        |
-| `AUTH_MAX_FAILURES`               |       `10` | Wrong-password attempts allowed per client and session             |
-| `AUTH_FAILURE_WINDOW_SECONDS`     |      `600` | Window for counting wrong-password attempts                        |
+| `AUTH_MAX_FAILURES`               |     `1000` | Wrong-password attempts allowed per client and session             |
+| `AUTH_FAILURE_WINDOW_SECONDS`     |       `60` | Window for counting wrong-password attempts                        |
 
 ## Development
 

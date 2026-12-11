@@ -17,6 +17,12 @@ const dataDir = path.resolve(process.env.DATA_DIR || "data");
 export default {
   port: positiveIntegerFromEnv("PORT", 6611),
   trustProxy: trustProxyFromEnv(process.env.TRUST_PROXY),
+  // Other origins whose pages may call the browser API, such as the
+  // development UI. The app's own origin never needs listing.
+  allowedOrigins: (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   paths: {
     dataDir,
     database: path.join(dataDir, "transfer.sqlite3"),
@@ -44,8 +50,10 @@ export default {
       60 * 60
     ),
   },
+  // Wrong-password limit per client and session. Deliberately generous:
+  // behind a gateway without TRUST_PROXY, every client shares one address.
   auth: {
-    maxFailures: positiveIntegerFromEnv("AUTH_MAX_FAILURES", 10),
-    failureWindow: positiveIntegerFromEnv("AUTH_FAILURE_WINDOW_SECONDS", 600),
+    maxFailures: positiveIntegerFromEnv("AUTH_MAX_FAILURES", 1000),
+    failureWindow: positiveIntegerFromEnv("AUTH_FAILURE_WINDOW_SECONDS", 60),
   },
 };

@@ -97,15 +97,16 @@ export async function unlockWithPassword(
   return { vault: vaultFor(sessionId, roomId, keys), created, remembered };
 }
 
-// Opens a session with a key this browser remembered. Returns null when the
-// remembered key no longer applies and the person has to enter the password.
+// Opens a session with a key this browser remembered. Returns null when
+// there is no remembered key, or { reset: true } when it no longer applies
+// and the person has to enter the password.
 export async function unlockWithStoredKey(sessionId, { roomId, room }) {
   const record = loadSessionKey(sessionId);
   if (!record) return null;
   if (room.exists && room.salt !== record.salt) {
     // The session expired and was re-created with a different password.
     forgetSessionKey(sessionId);
-    return null;
+    return { reset: true };
   }
 
   const keys = await sessionKeysFromMaster(base64UrlToBytes(record.master));
@@ -131,7 +132,7 @@ export async function unlockWithStoredKey(sessionId, { roomId, room }) {
     } catch (error) {
       if (error.code === "INCORRECT_PASSWORD") {
         forgetSessionKey(sessionId);
-        return null;
+        return { reset: true };
       }
       throw error;
     }

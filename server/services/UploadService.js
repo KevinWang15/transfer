@@ -368,15 +368,17 @@ export function completeUpload(roomId, uploadId, request, context) {
   assertUploadId(uploadId);
   assertClientId(request?.clientId);
   assertEnvelope(request?.envelope);
-  if (!completions.has(uploadId)) {
+  // Concurrent retries of one completion share a single attempt.
+  const key = `${roomId}/${uploadId}`;
+  if (!completions.has(key)) {
     completions.set(
-      uploadId,
+      key,
       performCompletion(roomId, uploadId, request, context).finally(() =>
-        completions.delete(uploadId)
+        completions.delete(key)
       )
     );
   }
-  return completions.get(uploadId);
+  return completions.get(key);
 }
 
 export async function sendBlob(roomId, blobId, response) {

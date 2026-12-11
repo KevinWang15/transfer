@@ -5,6 +5,7 @@ import UnlockScreen, {
   SessionStatusScreen,
 } from "../components/UnlockScreen.js";
 import { hasWebCrypto } from "../crypto/keys.js";
+import { isValidSessionId } from "../shared/protocol.js";
 import {
   lookUpSession,
   unlockWithStoredKey,
@@ -12,6 +13,9 @@ import {
 import { forgetSessionKey } from "../utils/keyStore.js";
 import { toast } from "../utils/feedback.js";
 import Session from "./Session.js";
+
+const RESET_NOTICE =
+  "This session was reset with a different password, so this device forgot it. Enter the new password to continue.";
 
 // Decides what a session URL shows: the unlock screen, the open session, or
 // an error. Keys stay in memory here and in the browser key store only.
@@ -27,6 +31,10 @@ export default function SessionPage() {
     setState({ status: "checking" });
 
     (async () => {
+      if (!isValidSessionId(sessionId)) {
+        update({ status: "invalid" });
+        return;
+      }
       if (!hasWebCrypto()) {
         update({ status: "unsupported" });
         return;
@@ -34,10 +42,14 @@ export default function SessionPage() {
       try {
         const lookup = await lookUpSession(sessionId);
         const stored = await unlockWithStoredKey(sessionId, lookup);
-        if (stored) {
+        if (stored?.vault) {
           update({ status: "open", vault: stored.vault });
         } else {
-          update({ status: "locked", lookup, notice: noticeRef.current });
+          update({
+            status: "locked",
+            lookup,
+            notice: stored?.reset ? RESET_NOTICE : noticeRef.current,
+          });
         }
         noticeRef.current = null;
       } catch (error) {
@@ -63,8 +75,7 @@ export default function SessionPage() {
     (code) => {
       if (code === "INCORRECT_PASSWORD") {
         forgetSessionKey(sessionId);
-        noticeRef.current =
-          "This session was reset with a different password. Enter the new password to continue.";
+        noticeRef.current = RESET_NOTICE;
       }
       retry();
     },
