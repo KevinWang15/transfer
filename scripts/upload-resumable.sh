@@ -17,10 +17,14 @@ base="${TRANSFER_URL:?set TRANSFER_URL}"
 size="$(wc -c < "$file" | tr -d ' ')"
 name="$(basename "$file")"
 
-# The password goes to curl through a config on stdin, never the command line.
+# The password goes to curl in a private config file, never on the command
+# line. (Not on stdin: uploads stream the file body through stdin.)
+auth="$(mktemp)"
+trap 'rm -f "$auth"' EXIT
+chmod 600 "$auth"
+printf 'user = "%s:%s"\n' "$TRANSFER_SESSION" "$TRANSFER_PASSWORD" > "$auth"
 api() {
-  printf 'user = "%s:%s"\n' "$TRANSFER_SESSION" "$TRANSFER_PASSWORD" |
-    curl --silent --show-error --fail-with-body --config - "$@"
+  curl --silent --show-error --fail-with-body --config "$auth" "$@"
 }
 field() { sed -n "s/.*\"$1\":\\([^,}]*\\).*/\\1/p" | tr -d '"'; }
 

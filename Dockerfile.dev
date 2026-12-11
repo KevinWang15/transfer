@@ -4,7 +4,8 @@
 FROM node:22-alpine
 
 # sqlite3 falls back to compiling from source when no prebuilt binary matches.
-RUN apk add --no-cache libstdc++ python3 make g++
+# bash and curl run the command-line upload script in tests.
+RUN apk add --no-cache libstdc++ python3 make g++ bash curl
 
 WORKDIR /app
 COPY package.json package-lock.json ./
