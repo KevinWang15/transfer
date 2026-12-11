@@ -1,3 +1,11 @@
+.git
 node_modules
-build
+server/frontend
 data
+docs
+e2e-artifacts
+scripts
+test
+compose.yaml
+Dockerfile.dev
+README.md

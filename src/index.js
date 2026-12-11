@@ -1,15 +1,16 @@
 import React, { useEffect } from "react";
 import ReactDOM from "react-dom/client";
-import "bootstrap/dist/css/bootstrap.css";
 import "./index.scss";
 import {
   createBrowserRouter,
+  Navigate,
   RouterProvider,
   useParams,
 } from "react-router-dom";
 import HomePage from "./pages/HomePage.js";
-import Session from "./pages/Session.js";
+import SessionPage from "./pages/SessionPage.js";
 import FeedbackHost from "./components/FeedbackHost.js";
+import { prepareStreamingDownloads } from "./services/streamingDownloads.js";
 
 function DocumentTitle({ title }) {
   const routeParams = useParams();
@@ -17,8 +18,7 @@ function DocumentTitle({ title }) {
   useEffect(() => {
     document.title = nextTitle;
   }, [nextTitle]);
-
-  return null; // This component doesn't render anything
+  return null;
 }
 
 const router = createBrowserRouter([
@@ -26,24 +26,26 @@ const router = createBrowserRouter([
     path: "/",
     element: (
       <>
-        <DocumentTitle title={(params) => "Transfer - index"} />
+        <DocumentTitle title={() => "Transfer · Encrypted file transfer"} />
         <HomePage />
       </>
     ),
   },
   {
-    path: "/sessions/:id",
+    path: "/s/:id",
     element: (
       <>
-        <DocumentTitle title={(params) => `Transfer - ${params.id}`} />
-        <Session />
+        <DocumentTitle title={(params) => `${params.id} · Transfer`} />
+        <SessionPage />
       </>
     ),
   },
+  { path: "*", element: <Navigate to="/" replace /> },
 ]);
 
-const root = ReactDOM.createRoot(document.body);
+prepareStreamingDownloads();
 
+const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <>
     <RouterProvider router={router} />

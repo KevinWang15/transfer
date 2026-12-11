@@ -3,14 +3,14 @@ import test from "node:test";
 
 import {
   showDialog,
-  showToast,
   subscribeToFeedback,
+  toast,
 } from "../src/utils/feedback.js";
 
 test("toast feedback is normalized and published to the host", () => {
   const events = [];
   const unsubscribe = subscribeToFeedback((event) => events.push(event));
-  const id = showToast("Copied", {
+  const id = toast("Copied", {
     tone: "success",
     duration: 250,
   });
@@ -21,7 +21,6 @@ test("toast feedback is normalized and published to the host", () => {
   assert.deepEqual(events[0].toast, {
     id,
     message: "Copied",
-    title: undefined,
     tone: "success",
     duration: 1000,
   });

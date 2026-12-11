@@ -1,23 +1,17 @@
 FROM node:22-alpine
 
-RUN mkdir /app
 WORKDIR /app
-ADD ./package.json ./package-lock.json /app/
+COPY package.json package-lock.json ./
 RUN apk add --no-cache libstdc++ \
     && apk add --no-cache --virtual .build-deps python3 make g++ \
-    && npm ci \
-    && apk del .build-deps
+    && npm ci --no-audit --no-fund \
+    && apk del .build-deps \
+    && npm cache clean --force
 
-ADD . /app
-
-WORKDIR /app/api
-RUN npm link
-
-WORKDIR /app
-RUN npm link @transfer/api
-
+COPY . .
 RUN npm run build
 
-RUN mkdir /app/data
-
-CMD ["npm", "run", "start-server"]
+ENV NODE_ENV=production
+EXPOSE 6611
+VOLUME ["/app/data"]
+CMD ["node", "server/index.js"]

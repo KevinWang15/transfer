@@ -1,33 +1,36 @@
+// Toasts
+
 .feedback-toast-region {
   position: fixed;
   z-index: 5000;
-  top: 18px;
-  top: max(18px, var(--safe-area-top));
-  right: 18px;
-  right: max(18px, var(--safe-area-right));
+  // Bottom center keeps toasts clear of header actions and message controls.
+  bottom: calc(28px + var(--safe-area-bottom));
+  left: 50%;
   display: flex;
-  width: calc(100vw - 36px);
-  max-width: 390px;
-  width: min(390px, calc(100vw - 36px));
+  width: min(420px, calc(100vw - 32px));
   gap: 10px;
-  align-items: stretch;
-  flex-direction: column;
+  flex-direction: column-reverse;
   pointer-events: none;
+  transform: translateX(-50%);
+}
+
+// Above the composer on session pages.
+body.session-viewport .feedback-toast-region {
+  bottom: calc(118px + var(--safe-area-bottom));
 }
 
 .feedback-toast {
   position: relative;
   display: grid;
-  min-height: 64px;
+  min-height: 60px;
   overflow: hidden;
   padding: 12px 45px 13px 12px;
   grid-template-columns: 34px minmax(0, 1fr);
   gap: 11px;
   align-items: center;
-  color: var(--text-primary);
   background: #0a0a0a;
   border: 1px solid var(--border-default);
-  border-radius: 2px;
+  border-radius: var(--radius);
   box-shadow: 6px 6px 0 #000, 7px 7px 0 rgba(255, 255, 245, 0.08);
   animation: feedback-toast-enter 240ms cubic-bezier(0.16, 1, 0.3, 1);
   pointer-events: auto;
@@ -43,12 +46,10 @@
     display: grid;
     width: 28px;
     height: 28px;
-    padding: 0;
     place-items: center;
     color: var(--text-faint);
     background: transparent;
     border: 0;
-    border-radius: 2px;
     transform: translateY(-50%);
 
     ion-icon {
@@ -69,9 +70,9 @@
   height: 34px;
   place-items: center;
   color: var(--accent);
-  background: rgba(215, 255, 69, 0.06);
+  background: var(--accent-soft);
   border: 1px solid rgba(215, 255, 69, 0.2);
-  border-radius: 2px;
+  border-radius: var(--radius);
 
   ion-icon {
     width: 17px;
@@ -80,26 +81,11 @@
 }
 
 .feedback-toast-copy {
-  display: block;
   min-width: 0;
-
-  strong,
-  > span {
-    display: block;
-  }
-
-  strong {
-    margin-bottom: 2px;
-    font-size: 11px;
-    font-weight: 720;
-  }
-
-  > span {
-    overflow-wrap: anywhere;
-    color: var(--text-secondary);
-    font-size: 11px;
-    line-height: 1.45;
-  }
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
 .feedback-toast-timer {
@@ -110,62 +96,48 @@
   height: 2px;
   background: var(--accent);
   transform-origin: left;
-  animation-name: feedback-toast-timer;
-  animation-timing-function: linear;
-  animation-fill-mode: forwards;
+  animation: feedback-toast-timer linear forwards;
 
   &.is-paused {
     animation-play-state: paused;
   }
 }
 
-.feedback-toast.tone-success {
+@mixin toast-tone($color, $rgb) {
   .feedback-toast-icon {
-    color: #66d8b9;
-    background: rgba(69, 217, 184, 0.09);
-    border-color: rgba(69, 217, 184, 0.14);
+    color: $color;
+    background: rgba($rgb, 0.09);
+    border-color: rgba($rgb, 0.15);
   }
 
   .feedback-toast-timer {
-    background: #4bd1b3;
+    background: $color;
   }
+}
+
+.feedback-toast.tone-success {
+  @include toast-tone(#5fd6b8, #45d9b8);
 }
 
 .feedback-toast.tone-warning {
-  .feedback-toast-icon {
-    color: #e6b865;
-    background: rgba(230, 184, 101, 0.09);
-    border-color: rgba(230, 184, 101, 0.14);
-  }
-
-  .feedback-toast-timer {
-    background: #d7a64d;
-  }
+  @include toast-tone(#e6b865, #e6b865);
 }
 
 .feedback-toast.tone-error {
-  .feedback-toast-icon {
-    color: #f08892;
-    background: rgba(239, 101, 113, 0.09);
-    border-color: rgba(239, 101, 113, 0.15);
-  }
-
-  .feedback-toast-timer {
-    background: #ef6571;
-  }
+  @include toast-tone(#f08892, #ef6571);
 }
 
 @keyframes feedback-toast-enter {
   from {
     opacity: 0;
-    transform: translate3d(20px, 0, 0) scale(0.98);
+    transform: translateY(12px) scale(0.98);
   }
 }
 
 @keyframes feedback-toast-leave {
   to {
     opacity: 0;
-    transform: translate3d(18px, 0, 0) scale(0.98);
+    transform: translateY(10px) scale(0.98);
   }
 }
 
@@ -179,71 +151,45 @@
   }
 }
 
-.feedback-dialog-layer {
-  position: fixed;
-  z-index: 4990;
-  top: 0;
-  right: 0;
-  height: 100vh;
-  height: 100dvh;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(0, 0, 0, 0.82);
-}
+// Dialogs
 
 .feedback-dialog {
-  width: calc(100vw - 32px);
-  max-width: 520px;
   width: min(520px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
-  max-height: min(
-    760px,
-    calc(
-      100dvh - 32px - var(--safe-area-top) - var(--safe-area-bottom)
-    )
-  );
+  max-width: none;
+  max-height: none;
   overflow: visible;
   padding: 0;
   color: var(--text-primary);
   background: transparent;
   border: 0;
-  border-radius: 2px;
   outline: 0;
 
   &.size-wide {
-    max-width: 680px;
     width: min(680px, calc(100vw - 32px));
   }
 
   &.size-compact {
-    max-width: 440px;
     width: min(440px, calc(100vw - 32px));
   }
 
   &::backdrop {
-    background: transparent;
-    animation: feedback-backdrop-enter 180ms ease;
+    background: rgba(0, 0, 0, 0.82);
+    animation: feedback-fade-in 180ms ease;
   }
 }
 
 .feedback-dialog-surface {
   position: relative;
-  max-height: calc(100vh - 32px);
   max-height: min(
     760px,
-    calc(
-      100dvh - 32px - var(--safe-area-top) - var(--safe-area-bottom)
-    )
+    calc(100dvh - 32px - var(--safe-area-top) - var(--safe-area-bottom))
   );
   overflow-x: hidden;
   overflow-y: auto;
   padding: 26px;
-  color: var(--text-primary);
   background: #090909;
   border: 1px solid var(--border-default);
-  border-radius: 2px;
+  border-radius: var(--radius-lg);
   box-shadow: 10px 10px 0 #000, 11px 11px 0 rgba(255, 255, 245, 0.08);
   animation: feedback-dialog-enter 260ms cubic-bezier(0.16, 1, 0.3, 1);
   scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
@@ -258,12 +204,10 @@
   display: grid;
   width: 32px;
   height: 32px;
-  padding: 0;
   place-items: center;
   color: var(--text-tertiary);
   background: rgba(255, 255, 255, 0.025);
   border: 1px solid transparent;
-  border-radius: 2px;
 
   ion-icon {
     width: 17px;
@@ -288,7 +232,7 @@
     display: block;
     margin-bottom: 4px;
     color: var(--accent-mint);
-    font-size: 8px;
+    font-size: 11px;
     font-weight: 760;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -296,7 +240,7 @@
 
   h2 {
     margin: 0;
-    color: var(--text-primary);
+    overflow-wrap: anywhere;
     font-size: 20px;
     font-weight: 690;
     letter-spacing: -0.025em;
@@ -310,9 +254,9 @@
   height: 42px;
   place-items: center;
   color: var(--accent);
-  background: rgba(215, 255, 69, 0.06);
+  background: var(--accent-soft);
   border: 1px solid rgba(215, 255, 69, 0.2);
-  border-radius: 2px;
+  border-radius: var(--radius);
 
   ion-icon {
     width: 20px;
@@ -320,25 +264,16 @@
   }
 }
 
-.feedback-dialog.tone-danger,
-.feedback-dialog.tone-error {
-  .feedback-dialog-icon {
-    color: #f08a93;
-    background: rgba(239, 101, 113, 0.09);
-    border-color: rgba(239, 101, 113, 0.16);
-  }
-}
-
-.feedback-dialog.tone-success .feedback-dialog-icon {
-  color: #65d5b7;
-  background: rgba(69, 217, 184, 0.09);
-  border-color: rgba(69, 217, 184, 0.15);
+.feedback-dialog.tone-danger .feedback-dialog-icon {
+  color: var(--danger-text);
+  background: rgba(239, 101, 113, 0.09);
+  border-color: rgba(239, 101, 113, 0.16);
 }
 
 .feedback-dialog-description {
   margin: 17px 0 0;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.65;
 }
 
@@ -350,7 +285,7 @@
     display: block;
     margin-bottom: 8px;
     color: var(--text-tertiary);
-    font-size: 9px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
@@ -363,9 +298,9 @@
     color: var(--text-primary);
     background: #050505;
     border: 1px solid var(--border-default);
-    border-radius: 2px;
+    border-radius: var(--radius);
     outline: 0;
-    font-size: 13px;
+    font-size: 14px;
     transition: border-color 150ms ease, box-shadow 150ms ease;
 
     &::placeholder {
@@ -374,45 +309,40 @@
 
     &:focus {
       border-color: var(--accent);
-      box-shadow: 3px 3px 0 rgba(215, 255, 69, 0.16);
+      box-shadow: 0 0 0 3px rgba(215, 255, 69, 0.12);
     }
 
     &[aria-invalid="true"] {
       border-color: rgba(239, 101, 113, 0.58);
-      box-shadow: 0 0 0 3px rgba(239, 101, 113, 0.08);
     }
   }
 }
 
 .feedback-dialog-error {
-  display: flex !important;
+  display: flex;
   gap: 6px;
   align-items: center;
-  margin: 8px 0 0 !important;
-  color: #e98c95 !important;
-  font-size: 10px !important;
-  font-weight: 550 !important;
-  letter-spacing: 0 !important;
+  margin-top: 8px;
+  color: var(--danger-text);
+  font-size: 13px;
   line-height: 1.4;
-  text-transform: none !important;
 
   ion-icon {
-    width: 13px;
-    height: 13px;
+    width: 14px;
+    height: 14px;
     flex: 0 0 auto;
   }
 }
 
 .feedback-dialog-image {
   display: grid;
-  max-height: 52vh;
   min-height: 160px;
   overflow: hidden;
   margin-top: 20px;
   place-items: center;
   background: #030303;
   border: 1px solid var(--border-subtle);
-  border-radius: 2px;
+  border-radius: var(--radius);
 
   img {
     display: block;
@@ -421,16 +351,12 @@
     object-fit: contain;
   }
 
-  &.qr {
-    min-height: 0;
-    padding: 18px;
-    background: white;
+  &.lightbox {
+    padding: 10px;
 
     img {
-      width: 100%;
-      max-width: 320px;
-      width: min(320px, 100%);
-      border-radius: 0;
+      max-height: calc(70vh - 20px);
+      border-radius: var(--radius-sm);
     }
   }
 }
@@ -450,8 +376,8 @@
   button {
     min-height: 42px;
     padding: 0 16px;
-    border-radius: 2px;
-    font-size: 11px;
+    border-radius: var(--radius);
+    font-size: 14px;
     font-weight: 680;
 
     &.secondary {
@@ -469,10 +395,10 @@
       color: #050505;
       background: var(--accent);
       border: 1px solid var(--accent);
-      box-shadow: 3px 3px 0 #3b431b;
+      box-shadow: 3px 3px 0 var(--accent-shadow);
 
       &:hover {
-        filter: brightness(1.08);
+        background: var(--accent-bright);
       }
     }
   }
@@ -483,9 +409,13 @@
   background: #c94f5c;
   border-color: #df6874;
   box-shadow: 3px 3px 0 #542229;
+
+  &:hover {
+    background: #d55c69;
+  }
 }
 
-@keyframes feedback-backdrop-enter {
+@keyframes feedback-fade-in {
   from {
     opacity: 0;
   }
@@ -500,34 +430,26 @@
 
 @media (max-width: 600px) {
   .feedback-toast-region {
-    top: 10px;
-    top: max(10px, var(--safe-area-top));
-    right: 10px;
-    right: max(10px, var(--safe-area-right));
-    left: 10px;
-    left: max(10px, var(--safe-area-left));
-    width: auto;
-    max-width: none;
+    width: calc(100vw - 20px);
   }
 
-  .feedback-dialog {
-    width: calc(100vw - 20px) !important;
-    max-height: calc(100vh - 20px);
-    max-height: calc(
-      100dvh - 20px - var(--safe-area-top) - var(--safe-area-bottom)
-    );
-    margin: auto 10px 10px;
-    margin: auto max(10px, var(--safe-area-right))
-      max(10px, var(--safe-area-bottom)) max(10px, var(--safe-area-left));
+  body.session-viewport .feedback-toast-region {
+    bottom: calc(104px + var(--safe-area-bottom));
+  }
+
+  // Bottom sheet on phones.
+  .feedback-dialog,
+  .feedback-dialog.size-wide,
+  .feedback-dialog.size-compact {
+    width: calc(100vw - 20px);
+    margin: auto 10px max(10px, var(--safe-area-bottom));
   }
 
   .feedback-dialog-surface {
-    max-height: calc(100vh - 20px);
     max-height: calc(
       100dvh - 20px - var(--safe-area-top) - var(--safe-area-bottom)
     );
     padding: 22px 18px 18px;
-    border-radius: 2px;
   }
 
   .feedback-dialog-heading {
@@ -543,14 +465,11 @@
   .feedback-dialog-icon {
     width: 38px;
     height: 38px;
-    border-radius: 2px;
   }
 
-  .feedback-dialog-actions {
-    button {
-      min-width: 0;
-      flex: 1;
-    }
+  .feedback-dialog-actions button {
+    min-width: 0;
+    flex: 1;
   }
 
   .feedback-dialog-field input {
@@ -563,6 +482,6 @@
   .feedback-toast-timer,
   .feedback-dialog-surface,
   .feedback-dialog::backdrop {
-    animation: none !important;
+    animation: none;
   }
 }

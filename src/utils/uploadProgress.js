@@ -2,9 +2,7 @@ const DEFAULT_EMIT_INTERVAL_MS = 100;
 const DEFAULT_SAMPLE_INTERVAL_MS = 200;
 const DEFAULT_SAMPLE_WINDOW_MS = 5000;
 
-function defaultNow() {
-  return typeof performance === "undefined" ? Date.now() : performance.now();
-}
+const defaultNow = () => performance.now();
 
 function clamp(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));

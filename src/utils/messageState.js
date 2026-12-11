@@ -1,39 +1,25 @@
+// Optimistic message state: a sent text appears immediately as a local
+// message, then is replaced by the server's copy when it arrives.
+
 export const DELIVERY_STATUS = Object.freeze({
   sending: "sending",
-  sent: "sent",
   failed: "failed",
 });
 
-function fallbackClientId() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0"));
-  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex
-    .slice(6, 8)
-    .join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10).join("")}`;
-}
-
-export function createClientMessageId() {
-  return crypto.randomUUID ? crypto.randomUUID() : fallbackClientId();
-}
-
 export function createPendingTextMessage({
   text,
-  sessionId,
-  clientId = createClientMessageId(),
+  sender,
+  clientId = crypto.randomUUID(),
   createdAt = Date.now(),
 }) {
   return {
     id: `local-${clientId}`,
-    client_id: clientId,
-    session_id: sessionId,
-    created_at: createdAt,
+    clientId,
+    createdAt,
+    sender,
+    own: true,
     deliveryStatus: DELIVERY_STATUS.sending,
-    data: {
-      type: "text",
-      text,
-    },
+    data: { type: "text", text },
   };
 }
 
@@ -41,9 +27,8 @@ export function messagesMatch(left, right) {
   if (left.id != null && right.id != null && left.id === right.id) {
     return true;
   }
-
   return Boolean(
-    left.client_id && right.client_id && left.client_id === right.client_id
+    left.clientId && right.clientId && left.clientId === right.clientId
   );
 }
 
@@ -51,15 +36,14 @@ export function reconcileIncomingMessage(messages, incomingMessage) {
   const index = messages.findIndex((message) =>
     messagesMatch(message, incomingMessage)
   );
-  if (index === -1) {
-    return [...messages, incomingMessage];
-  }
-
+  if (index === -1) return [...messages, incomingMessage];
   const nextMessages = [...messages];
   nextMessages[index] = incomingMessage;
   return nextMessages;
 }
 
+// Merges freshly loaded history with local state. Keeps local messages that
+// are still pending, and messages that arrived while the request was in flight.
 export function reconcileMessageHistory(
   messages,
   history,
@@ -77,19 +61,17 @@ export function reconcileMessageHistory(
   });
 
   return messagesToPreserve.reduce(
-    (merged, message) => {
-      if (merged.some((candidate) => messagesMatch(candidate, message))) {
-        return merged;
-      }
-      return [...merged, message];
-    },
+    (merged, message) =>
+      merged.some((candidate) => messagesMatch(candidate, message))
+        ? merged
+        : [...merged, message],
     [...history]
   );
 }
 
 export function updateLocalDeliveryStatus(messages, clientId, status) {
   return messages.map((message) =>
-    message.client_id === clientId && message.deliveryStatus
+    message.clientId === clientId && message.deliveryStatus
       ? { ...message, deliveryStatus: status }
       : message
   );
@@ -97,7 +79,6 @@ export function updateLocalDeliveryStatus(messages, clientId, status) {
 
 export function removeLocalMessage(messages, clientId) {
   return messages.filter(
-    (message) =>
-      message.client_id !== clientId || message.deliveryStatus == null
+    (message) => message.clientId !== clientId || message.deliveryStatus == null
   );
 }

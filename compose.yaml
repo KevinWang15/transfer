@@ -1,0 +1,148 @@
+# Local development environment for Transfer.
+#
+#   docker compose up --build          # API on :6611, live-reloading UI on :3000
+#   docker compose run --rm api npm test
+#   docker compose --profile e2e up --build --exit-code-from e2e e2e
+#   docker compose --profile tools up -d chrome-dev && node scripts/screenshots.mjs
+#   docker compose down -v             # stop and delete development data
+#
+# Ports bind to 127.0.0.1 by default. Browsers only allow the in-browser
+# encryption on HTTPS or localhost, so open http://localhost:3000.
+name: transfer-dev
+
+x-dev-image: &dev-image
+  build:
+    context: .
+    dockerfile: Dockerfile.dev
+  image: transfer-dev
+  init: true
+
+services:
+  api:
+    <<: *dev-image
+    command: ["node", "--watch", "server/index.js"]
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - ./package.json:/app/package.json:ro
+      - ./server:/app/server
+      - ./src:/app/src
+      - ./test:/app/test
+      - dev-data:/data
+    ports:
+      - "${TRANSFER_BIND:-127.0.0.1}:${TRANSFER_API_PORT:-6611}:6611"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:6611/api/config",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *dev-image
+    command: ["npm", "run", "start-frontend"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "3000"
+      BROWSER: none
+      # The browser reaches the API on the same hostname at this port.
+      REACT_APP_API_PORT: "${TRANSFER_API_PORT:-6611}"
+      # Hot-reload websocket port as seen by the browser.
+      WDS_SOCKET_PORT: "${TRANSFER_WEB_PORT:-3000}"
+      # Set to true if file changes are not picked up (some Docker Desktop
+      # and network-mounted setups).
+      WATCHPACK_POLLING: "${TRANSFER_POLLING:-false}"
+      CHOKIDAR_USEPOLLING: "${TRANSFER_POLLING:-false}"
+    volumes:
+      - ./package.json:/app/package.json:ro
+      - ./public:/app/public
+      - ./src:/app/src
+    ports:
+      - "${TRANSFER_BIND:-127.0.0.1}:${TRANSFER_WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Browser tests run against the production build, as users get it.
+  # (Not named "app": Chrome's HSTS preload list forces https://app.)
+  e2e-server:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: transfer-e2e
+    init: true
+    environment:
+      DATA_DIR: /tmp/transfer-data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:6611/api/config",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  chrome:
+    profiles: ["e2e"]
+    image: chromedp/headless-shell:latest
+    shm_size: 1gb
+    # Shares the server's network namespace, so the browser opens
+    # http://localhost:6611: a secure origin, which WebCrypto and service
+    # workers require. DevTools is reachable at e2e-server:9222.
+    network_mode: "service:e2e-server"
+    volumes:
+      - e2e-downloads:/downloads
+    depends_on:
+      e2e-server:
+        condition: service_healthy
+
+  e2e:
+    profiles: ["e2e"]
+    <<: *dev-image
+    command: ["node", "scripts/e2e.mjs"]
+    environment:
+      # As seen by the browser, which shares the server's network.
+      TRANSFER_BASE_URL: http://localhost:6611
+      # Where the test talks to the server and to Chrome DevTools.
+      E2E_API_URL: http://e2e-server:6611
+      CDP_HOST: e2e-server
+      CDP_PORT: "9222"
+      E2E_ARTIFACTS: /artifacts
+      E2E_DOWNLOADS: /downloads
+    volumes:
+      - ./package.json:/app/package.json:ro
+      - ./src:/app/src
+      - ./scripts:/app/scripts
+      - ./e2e-artifacts:/artifacts
+      - e2e-downloads:/downloads
+    depends_on:
+      e2e-server:
+        condition: service_healthy
+      chrome:
+        condition: service_started
+
+  # Headless Chrome for `node scripts/screenshots.mjs` against the dev UI.
+  # It shares the host network so it can open http://localhost:3000, which
+  # browsers treat as a secure origin.
+  chrome-dev:
+    profiles: ["tools"]
+    image: chromedp/headless-shell:latest
+    network_mode: host
+    shm_size: 1gb
+
+volumes:
+  dev-data:
+  e2e-downloads:

@@ -1,213 +1,230 @@
-import React from "react";
-import * as uuid from "uuid";
-import withRouter from "../utils/withRouter.js";
-import toast from "../utils/toast.js";
-import { showDialog } from "../utils/feedback.js";
-import "./HomePage.scss";
+import React, { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { IonIcon } from "@ionic/react";
 import {
   arrowForwardOutline,
-  checkmarkCircleOutline,
+  closeOutline,
+  documentOutline,
+  enterOutline,
   flashOutline,
   keyOutline,
   lockClosedOutline,
-  peopleOutline,
+  serverOutline,
   shieldCheckmarkOutline,
-  swapHorizontalOutline,
+  timeOutline,
 } from "ionicons/icons/index.js";
 
-class HomePage extends React.Component {
-  createSession = (sessionId) => {
-    this.props.router.navigate(`/sessions/${sessionId}`);
-    toast("Session created.", {
-      duration: 5000,
+import Brand from "../components/Brand.js";
+import { createSessionId } from "../crypto/keys.js";
+import { showDialog, toast } from "../utils/feedback.js";
+import { forgetSessionKey, listRememberedSessions } from "../utils/keyStore.js";
+import { parseSessionReference } from "../utils/sessionLinks.js";
+import "./HomePage.scss";
+
+function relativeTime(timestamp) {
+  if (!timestamp) return "";
+  const minutes = Math.round((Date.now() - timestamp) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+  }).format(new Date(timestamp));
+}
+
+export default function HomePage() {
+  const navigate = useNavigate();
+  const [recent, setRecent] = useState(() => listRememberedSessions());
+
+  const open = (sessionId) => navigate(`/s/${encodeURIComponent(sessionId)}`);
+
+  const joinSession = async () => {
+    const result = await showDialog({
+      icon: enterOutline,
+      eyebrow: "Join",
+      title: "Open a session",
+      description:
+        "Paste the session link or ID you were given. You'll enter the password next. If no session has this ID yet, you can create one with it.",
+      input: {
+        label: "Session link or ID",
+        placeholder: "e.g. 7hq2m-x9kfa-p3wde-c8rtn",
+        maxLength: 2048,
+      },
+      validate: (value) =>
+        parseSessionReference(value)
+          ? undefined
+          : "Enter a session link or an ID of up to 128 characters.",
+      showCancel: true,
+      confirmLabel: "Continue",
+    });
+    if (result.isConfirmed) open(parseSessionReference(result.value));
+  };
+
+  const forget = (sessionId) => {
+    forgetSessionKey(sessionId);
+    setRecent(listRememberedSessions());
+    toast("This device no longer remembers that session.", {
       tone: "success",
     });
   };
 
-  createInstantSession = () => {
-    this.createSession(uuid.v4());
-  };
+  return (
+    <div className="homepage grid-backdrop">
+      <header className="home-nav">
+        <Brand />
+        <span className="home-security-pill">
+          <IonIcon icon={lockClosedOutline} aria-hidden="true" />
+          End-to-end encrypted
+        </span>
+      </header>
 
-  createNamedSession = async () => {
-    const sessionId = await promptForSessionName();
-    if (sessionId) {
-      this.createSession(sessionId);
-    }
-  };
-
-  render() {
-    return (
-      <div className="homepage">
-        <div className="home-glow home-glow-one" aria-hidden="true" />
-        <div className="home-glow home-glow-two" aria-hidden="true" />
-
-        <header className="home-nav">
-          <a className="brand" href="/" aria-label="Transfer home">
-            <span className="brand-mark" aria-hidden="true">
-              <IonIcon icon={swapHorizontalOutline} />
-            </span>
-            <span className="brand-name">Transfer</span>
-          </a>
-          <div className="home-security-pill">
-            <IonIcon icon={lockClosedOutline} />
-            Encrypted by design
+      <main className="home-main">
+        <section className="home-hero">
+          <div className="home-eyebrow">
+            <span className="home-eyebrow-dot" aria-hidden="true" />
+            Password-protected sessions
           </div>
-        </header>
+          <h1>
+            Move files between devices.
+            <span>Only you hold the key.</span>
+          </h1>
+          <p className="home-lede">
+            Create a session, set a password, and open it on your other devices.
+            Files, images, and notes are encrypted in your browser before
+            upload. The server stores only ciphertext.
+          </p>
 
-        <main className="home-main">
-          <section className="home-hero">
-            <div className="home-eyebrow">
-              <span className="home-eyebrow-dot" />
-              File and message transfer
-            </div>
-            <h1>Transfer files and messages.</h1>
-            <p className="home-lede">
-              Create a session to transfer files, images, or text between
-              devices.
-            </p>
+          <div className="home-actions">
+            <button
+              type="button"
+              className="button is-primary home-cta"
+              onClick={() => open(createSessionId())}
+            >
+              Create a session
+              <IonIcon icon={arrowForwardOutline} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="button home-cta"
+              onClick={joinSession}
+            >
+              <IonIcon icon={enterOutline} aria-hidden="true" />
+              Join a session
+            </button>
+          </div>
 
-            <div className="home-actions">
-              <button
-                type="button"
-                className="primary-action"
-                onClick={this.createInstantSession}
-              >
-                Start a session
-                <IonIcon icon={arrowForwardOutline} />
-              </button>
-              <button
-                type="button"
-                className="secondary-action"
-                onClick={this.createNamedSession}
-              >
-                <IonIcon icon={keyOutline} />
-                Choose a session name
-              </button>
-            </div>
+          <p className="home-action-note">
+            <IonIcon icon={keyOutline} aria-hidden="true" />
+            No account needed. Your password never leaves this browser.
+          </p>
 
-            <div className="home-action-note">
-              <IonIcon icon={checkmarkCircleOutline} />
-              No account required. Anyone with the session link can access it.
-            </div>
-          </section>
+          {recent.length > 0 && (
+            <section className="home-recent" aria-labelledby="recent-title">
+              <h2 id="recent-title">On this device</h2>
+              <ul>
+                {recent.slice(0, 5).map(({ sessionId, lastOpenedAt }) => (
+                  <li key={sessionId}>
+                    <Link to={`/s/${encodeURIComponent(sessionId)}`}>
+                      <IonIcon icon={lockClosedOutline} aria-hidden="true" />
+                      <span className="home-recent-id">{sessionId}</span>
+                      <span className="home-recent-time">
+                        {relativeTime(lastOpenedAt)}
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => forget(sessionId)}
+                      aria-label={`Forget session ${sessionId} on this device`}
+                      title="Forget on this device"
+                    >
+                      <IonIcon icon={closeOutline} aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </section>
 
-          <aside className="transfer-demo" aria-hidden="true">
-            <div className="demo-window-bar">
-              <div className="demo-dots" aria-hidden="true">
+        <aside className="home-visual" aria-hidden="true">
+          <div className="visual-window">
+            <div className="visual-bar">
+              <span className="visual-dots">
                 <span />
                 <span />
                 <span />
-              </div>
-              <span>Live transfer</span>
-              <div className="demo-live">
-                <span /> Connected
-              </div>
+              </span>
+              <span className="visual-title">7hq2m-x9kfa-p3wde-c8rtn</span>
+              <span className="visual-lock">
+                <IonIcon icon={lockClosedOutline} /> Unlocked
+              </span>
             </div>
-
-            <div className="demo-content">
-              <div className="demo-room-label">TODAY · PROJECT ATLAS</div>
-
-              <div className="demo-file demo-file-complete">
-                <div className="demo-file-icon">
-                  <IonIcon icon={checkmarkCircleOutline} />
-                </div>
-                <div className="demo-file-copy">
-                  <strong>brand-assets.zip</strong>
-                  <span>1.8 GB · Complete</span>
-                </div>
-                <span className="demo-file-status">100%</span>
-              </div>
-
-              <div className="demo-file demo-file-active">
-                <div className="demo-file-icon">
-                  <IonIcon icon={flashOutline} />
-                </div>
-                <div className="demo-file-copy">
+            <div className="visual-body">
+              <div className="visual-label">What your devices see</div>
+              <div className="visual-file">
+                <span className="visual-file-icon">
+                  <IonIcon icon={documentOutline} />
+                </span>
+                <span className="visual-file-copy">
                   <strong>launch-film.mov</strong>
-                  <span>3.4 GB of 4.7 GB · 38.2 MB/s</span>
-                  <div className="demo-progress">
+                  <span>3.4 GB of 4.7 GB · 38 MB/s</span>
+                  <span className="visual-progress">
                     <span />
-                  </div>
-                </div>
-                <span className="demo-file-status">72%</span>
+                  </span>
+                </span>
+                <span className="visual-file-percent">72%</span>
               </div>
-
-              <div className="demo-note">
-                <div className="demo-note-avatar">M</div>
-                <div>
-                  <span>Text message</span>
-                  <p>The latest build is ready for review.</p>
-                </div>
+              <div className="visual-note">
+                <span>Safari on iPhone</span>
+                <p>The latest build is ready for review.</p>
               </div>
             </div>
-
-            <div className="demo-share-bar">
-              <div className="demo-avatars" aria-hidden="true">
-                <span>KW</span>
-                <span>ML</span>
-                <span>+2</span>
+            <div className="visual-server">
+              <div className="visual-label">
+                <IonIcon icon={serverOutline} /> What the server sees
               </div>
-              <div>
-                <strong>Session link</strong>
-                <span>Open this session on another device</span>
-              </div>
+              <code>
+                AbX9q2Lm4FzQ0e7Kt1VhC8sWnR3yJ6uGdP5oIbE2xMkT…
+                <br />
+                9fHk1Qe0ZrVb7Nw3LcS8mYp2Xt6GaJd4UoKiE5vRnB…
+              </code>
             </div>
-          </aside>
-        </main>
+          </div>
+        </aside>
+      </main>
 
-        <footer className="home-trust">
-          <div>
-            <IonIcon icon={shieldCheckmarkOutline} />
-            <span>
-              <strong>Encrypted uploads</strong>
-              Protected before leaving your browser
-            </span>
-          </div>
-          <div>
-            <IonIcon icon={flashOutline} />
-            <span>
-              <strong>Built for large files</strong>
-              Parallel, resumable transfers
-            </span>
-          </div>
-          <div>
-            <IonIcon icon={peopleOutline} />
-            <span>
-              <strong>Link access</strong>Anyone with the link can access the
-              session
-            </span>
-          </div>
-        </footer>
-      </div>
-    );
-  }
+      <footer className="home-trust">
+        <div>
+          <IonIcon icon={shieldCheckmarkOutline} aria-hidden="true" />
+          <span>
+            <strong>Encrypted in your browser</strong>
+            AES-256-GCM with keys derived from the session password
+          </span>
+        </div>
+        <div>
+          <IonIcon icon={keyOutline} aria-hidden="true" />
+          <span>
+            <strong>Password required to join</strong>
+            Every device needs the password, even with the link
+          </span>
+        </div>
+        <div>
+          <IonIcon icon={flashOutline} aria-hidden="true" />
+          <span>
+            <strong>Built for large files</strong>
+            Parallel, resumable uploads and streamed downloads
+          </span>
+        </div>
+        <div>
+          <IonIcon icon={timeOutline} aria-hidden="true" />
+          <span>
+            <strong>Short-lived by default</strong>
+            Items expire automatically after a few days
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
 }
-
-function promptForSessionName() {
-  return showDialog({
-    icon: keyOutline,
-    eyebrow: "Named session",
-    title: "Name your session",
-    description:
-      "Use at least 10 characters and make it hard to guess. Anyone who knows the name can open the session.",
-    input: {
-      label: "Session name",
-      placeholder: "e.g. atlas-review-august",
-      autoComplete: "off",
-      autoCapitalize: "off",
-      spellCheck: false,
-      maxLength: 2048,
-    },
-    confirmLabel: "Create session",
-    cancelLabel: "Cancel",
-    showCancel: true,
-    validate: (value) => {
-      if (value.trim().length < 10) {
-        return "Use at least 10 characters for a safer session name.";
-      }
-    },
-  }).then((result) => (result.isConfirmed ? result.value.trim() : null));
-}
-
-export default withRouter(HomePage);

@@ -6,9 +6,6 @@
   min-height: 0;
   overflow: hidden;
   flex-direction: column;
-  background: linear-gradient(rgba(255, 255, 245, 0.018) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 245, 0.018) 1px, transparent 1px),
-    var(--surface-page);
   background-size: 72px 72px;
 }
 
@@ -28,96 +25,62 @@
   position: relative;
   z-index: 20;
   flex: 0 0 auto;
-  background: #050505;
+  padding: var(--safe-area-top) var(--safe-area-right) 0 var(--safe-area-left);
+  background: rgba(5, 5, 5, 0.96);
   border-bottom: 1px solid var(--border-subtle);
-  padding-top: var(--safe-area-top);
-  padding-right: var(--safe-area-right);
-  padding-left: var(--safe-area-left);
 }
 
 .session-header-inner {
   display: grid;
-  width: calc(100% - 40px);
-  max-width: 1180px;
   width: min(1180px, calc(100% - 40px));
-  min-height: 84px;
+  min-height: 78px;
   margin: 0 auto;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 28px;
+  gap: 24px;
   align-items: center;
 }
 
-.session-brand {
-  display: inline-flex;
-  gap: 10px;
-  align-items: center;
-  padding: 0;
-  color: var(--text-primary);
-  background: transparent;
-  border: 0;
+.session-brand .brand-name {
   font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.session-brand-mark {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  color: #050505;
-  background: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: 2px;
-  box-shadow: 3px 3px 0 rgba(215, 255, 69, 0.2);
-
-  ion-icon {
-    width: 20px;
-    height: 20px;
-  }
 }
 
 .session-identity {
   min-width: 0;
-  overflow: hidden;
-  padding-left: 28px;
+  padding-left: 24px;
   border-left: 1px solid var(--border-subtle);
 }
 
 .session-identity-label {
   display: flex;
-  gap: 10px;
+  gap: 14px;
   align-items: center;
-  color: var(--text-faint);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.11em;
+
+  .e2ee-badge {
+    font-size: 12px;
+  }
 }
 
 .connection-state {
   display: inline-flex;
-  gap: 6px;
+  gap: 7px;
   align-items: center;
   color: var(--text-tertiary);
-  font-size: 9px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  text-transform: none;
+  font-size: 12px;
+  font-weight: 600;
 
   > span {
-    width: 5px;
-    height: 5px;
-    background: #d5a84f;
-    border-radius: 0;
-    box-shadow: 2px 2px 0 rgba(213, 168, 79, 0.15);
+    width: 7px;
+    height: 7px;
+    background: var(--warning);
+    border-radius: 50%;
   }
 
   &.connected {
-    color: #71d9c0;
+    color: var(--success);
 
     > span {
       background: #45d7b6;
-      box-shadow: 2px 2px 0 rgba(69, 215, 182, 0.16);
+      box-shadow: 0 0 0 3px rgba(69, 215, 182, 0.15);
     }
   }
 
@@ -125,98 +88,54 @@
     color: #e19b9f;
 
     > span {
-      background: #e26e78;
-      box-shadow: 2px 2px 0 rgba(226, 110, 120, 0.16);
+      background: var(--danger);
+      animation: connection-pulse 1.2s ease-in-out infinite;
     }
   }
 }
 
-.session-id-row {
-  display: flex;
-  min-width: 0;
-  gap: 8px;
-  align-items: center;
-  margin-top: 4px;
-
-  h1 {
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    margin: 0;
-    color: var(--text-primary);
-    font-size: 15px;
-    font-weight: 620;
-    letter-spacing: -0.015em;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+@keyframes connection-pulse {
+  50% {
+    opacity: 0.35;
   }
 }
 
-.session-copy-link {
-  display: inline-grid;
-  width: 25px;
-  height: 25px;
-  flex: 0 0 auto;
-  place-items: center;
-  color: var(--text-tertiary);
-  background: transparent;
-  border: 0;
-  border-radius: 2px;
+.session-id {
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 
-  ion-icon {
-    width: 14px;
-    height: 14px;
-  }
-
-  &:hover {
+  button {
+    display: block;
+    max-width: 100%;
+    padding: 0;
+    overflow: hidden;
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.055);
+    background: transparent;
+    border: 0;
+    font: inherit;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--accent-bright);
+    }
   }
 }
 
 .session-actions {
   display: flex;
   flex: 0 0 auto;
-  gap: 7px;
+  gap: 8px;
   align-items: center;
 
-  button {
-    display: inline-flex;
-    height: 38px;
-    gap: 7px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 12px;
-    color: var(--text-secondary);
-    background: #0a0a0a;
-    border: 1px solid var(--border-subtle);
-    border-radius: 2px;
-    font-size: 11px;
-    font-weight: 650;
-    transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
-
-    ion-icon {
-      width: 16px;
-      height: 16px;
-    }
-
-    &:hover {
-      color: var(--text-primary);
-      background: rgba(255, 255, 255, 0.055);
-      border-color: var(--border-default);
-    }
-  }
-
-  .share-link-action {
-    color: #050505;
-    background: var(--accent);
-    border-color: var(--accent);
-
-    &:hover {
-      color: #050505;
-      background: var(--accent-bright);
-      border-color: var(--accent-bright);
-    }
+  .button {
+    min-height: 40px;
   }
 }
 
@@ -234,12 +153,10 @@
 
 .session-content {
   display: flex;
-  width: calc(100% - 40px);
-  max-width: 920px;
-  width: min(920px, calc(100% - 40px));
+  width: min(880px, calc(100% - 40px));
   min-height: 100%;
   margin: 0 auto;
-  padding: 34px 0 48px;
+  padding: 30px 0 40px;
   flex-direction: column;
 }
 
@@ -252,12 +169,26 @@
   display: flex;
   gap: 14px;
   align-items: center;
-  margin: 0 0 24px;
+  margin: 0 0 22px;
   color: var(--text-faint);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 600;
+
+  > span {
+    display: inline-flex;
+    gap: 7px;
+    align-items: center;
+    padding: 5px 11px;
+    color: var(--accent-mint);
+    background: rgba(141, 226, 181, 0.05);
+    border: 1px solid rgba(141, 226, 181, 0.14);
+    border-radius: 999px;
+
+    ion-icon {
+      width: 14px;
+      height: 14px;
+    }
+  }
 
   &::before,
   &::after {
@@ -271,65 +202,54 @@
 .session-loading {
   display: flex;
   min-height: 100%;
-  gap: 7px;
+  flex: 1;
+  gap: 11px;
   align-items: center;
   justify-content: center;
+  color: var(--text-tertiary);
+  font-size: 14px;
 
-  span {
-    width: 7px;
-    height: 7px;
-    background: var(--accent);
-    border-radius: 0;
-    animation: session-loading 1.15s ease-in-out infinite;
-
-    &:nth-child(2) {
-      animation-delay: 120ms;
-    }
-
-    &:nth-child(3) {
-      animation-delay: 240ms;
-    }
-  }
-}
-
-@keyframes session-loading {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: translateY(0);
-  }
-
-  30% {
-    opacity: 1;
-    transform: translateY(-5px);
+  .spinner {
+    color: var(--accent);
   }
 }
 
 .session-empty-state {
   display: flex;
-  max-width: 550px;
-  min-height: 100%;
+  max-width: 560px;
   margin: auto;
-  padding: 60px 0;
+  padding: 48px 0;
   align-items: center;
-  justify-content: center;
   flex-direction: column;
   text-align: center;
+
+  h2 {
+    margin: 10px 0 0;
+    font-size: clamp(26px, 4vw, 34px);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+
+  p {
+    max-width: 500px;
+    margin: 14px 0 0;
+    color: var(--text-secondary);
+    font-size: 15px;
+    line-height: 1.65;
+  }
 }
 
 .empty-state-icon {
-  position: relative;
   display: grid;
-  width: 66px;
-  height: 66px;
-  margin-bottom: 24px;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 22px;
   place-items: center;
   color: var(--accent);
   background: #0c0c0c;
-  border: 1px solid rgba(215, 255, 69, 0.38);
-  border-radius: 2px;
-  box-shadow: 6px 6px 0 #000, 7px 7px 0 rgba(215, 255, 69, 0.2);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-lg);
+  box-shadow: 6px 6px 0 #000, 7px 7px 0 rgba(215, 255, 69, 0.18);
 
   ion-icon {
     width: 30px;
@@ -339,189 +259,112 @@
 
 .empty-state-eyebrow {
   color: var(--accent-mint);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.13em;
-}
-
-.session-empty-state {
-  h2 {
-    margin: 13px 0 0;
-    color: var(--text-primary);
-    font-size: 30px;
-    font-size: clamp(25px, 4vw, 34px);
-    font-weight: 670;
-    letter-spacing: -0.04em;
-  }
-
-  p {
-    max-width: 515px;
-    margin: 15px 0 0;
-    color: var(--text-tertiary);
-    font-size: 14px;
-    line-height: 1.7;
-  }
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .empty-state-actions {
   display: flex;
   gap: 10px;
   margin-top: 26px;
-
-  button {
-    display: inline-flex;
-    min-height: 42px;
-    gap: 8px;
-    align-items: center;
-    justify-content: center;
-    padding: 0 15px;
-    color: var(--text-secondary);
-    background: rgba(255, 255, 255, 0.035);
-    border: 1px solid var(--border-default);
-    border-radius: 2px;
-    font-size: 12px;
-    font-weight: 650;
-
-    &:first-child {
-      color: #050505;
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-
-    ion-icon {
-      width: 16px;
-      height: 16px;
-    }
-  }
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .session-footer {
   position: relative;
   z-index: 20;
   flex: 0 0 auto;
-  padding: 14px 20px 16px;
-  padding-right: max(20px, var(--safe-area-right));
-  padding-bottom: max(16px, var(--safe-area-bottom));
-  padding-left: max(20px, var(--safe-area-left));
-  background: #050505;
-  border-top: 1px solid rgba(255, 255, 245, 0.05);
+  padding: 12px max(20px, var(--safe-area-right))
+    max(12px, var(--safe-area-bottom)) max(20px, var(--safe-area-left));
+  background: rgba(5, 5, 5, 0.96);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .session-footer-inner {
-  width: 100%;
-  max-width: 960px;
-  width: min(960px, 100%);
+  width: min(920px, 100%);
   min-width: 0;
   margin: 0 auto;
 }
 
 .jump-to-latest {
   position: absolute;
-  top: -43px;
+  top: -48px;
   left: 50%;
   display: inline-flex;
-  min-height: 34px;
+  min-height: 36px;
   gap: 7px;
   align-items: center;
-  padding: 0 13px;
-  color: var(--accent);
-  background: #0a0a0a;
-  border: 1px solid rgba(215, 255, 69, 0.36);
-  border-radius: 2px;
-  box-shadow: 4px 4px 0 #000;
-  font-size: 10px;
-  font-weight: 700;
+  padding: 0 14px;
+  color: #050505;
+  background: var(--accent);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+  font-weight: 650;
   transform: translateX(-50%);
 
   ion-icon {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
   }
 
   &:hover {
-    color: #050505;
-    background: var(--accent);
-    border-color: var(--accent);
+    background: var(--accent-bright);
   }
 }
 
 .session-composer {
   display: grid;
-  min-height: 70px;
-  padding: 8px;
-  grid-template-columns: 50px minmax(0, 1fr) 50px;
+  padding: 7px;
+  grid-template-columns: 46px minmax(0, 1fr) 46px;
   gap: 8px;
-  align-items: center;
-  background: #090909;
+  align-items: end;
+  background: #0b0b0b;
   border: 1px solid var(--border-default);
-  border-radius: 2px;
-  box-shadow: 6px 6px 0 #000;
+  border-radius: var(--radius-lg);
+  box-shadow: 5px 5px 0 #000;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+
+  &:focus-within {
+    border-color: rgba(215, 255, 69, 0.45);
+    box-shadow: 5px 5px 0 #000, 0 0 0 3px rgba(215, 255, 69, 0.07);
+  }
 
   textarea {
     width: 100%;
     min-width: 0;
-    max-height: 130px;
-    min-height: 50px;
-    padding: 14px 6px 10px;
+    max-height: 160px;
+    min-height: 46px;
+    padding: 12px 4px;
     overflow-y: auto;
     resize: none;
     color: var(--text-primary);
     background: transparent;
     border: 0;
     outline: 0;
-    font-size: 14px;
+    font-size: 15px;
     line-height: 1.45;
 
     &::placeholder {
+      overflow: hidden;
       color: var(--text-faint);
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
-  }
-}
-
-.composer-delivery-summary {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--accent);
-
-  > span {
-    width: 5px;
-    height: 5px;
-    flex: 0 0 auto;
-    background: currentColor;
-    border-radius: 0;
-    box-shadow: 2px 2px 0 rgba(215, 255, 69, 0.15);
-    animation: composer-status-pulse 1.2s ease-in-out infinite;
-  }
-
-  &.failed {
-    color: #e88b94;
-
-    > span {
-      animation: none;
-      box-shadow: 2px 2px 0 rgba(232, 139, 148, 0.15);
-    }
-  }
-}
-
-@keyframes composer-status-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-  }
-
-  50% {
-    opacity: 1;
   }
 }
 
 .composer-attach,
 .composer-send {
   display: grid;
-  width: 50px;
-  height: 50px;
+  width: 46px;
+  height: 46px;
   place-items: center;
-  border-radius: 2px;
+  border-radius: var(--radius);
 
   ion-icon {
     width: 21px;
@@ -536,7 +379,7 @@
 
   &:hover {
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.075);
+    background: rgba(255, 255, 255, 0.08);
   }
 }
 
@@ -544,37 +387,36 @@
   color: #050505;
   background: var(--accent);
   border: 1px solid var(--accent);
-  box-shadow: 3px 3px 0 #3b431b;
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition: background 140ms ease, transform 140ms ease;
 
   &:not(:disabled):hover {
     background: var(--accent-bright);
-    transform: translate(-1px, -1px);
+    transform: translateY(-1px);
   }
 
   &:disabled {
     color: var(--text-faint);
     background: rgba(255, 255, 255, 0.045);
     border-color: var(--border-subtle);
-    box-shadow: none;
-    opacity: 0.7;
   }
 }
 
 .composer-details {
   display: flex;
   min-height: 30px;
-  padding: 7px 4px 0;
+  padding: 8px 4px 0;
+  gap: 12px;
   align-items: center;
   justify-content: space-between;
   color: var(--text-faint);
-  font-size: 9px;
+  font-size: 12px;
 }
 
 .composer-hints,
 .retention-summary {
   display: flex;
-  gap: 13px;
+  min-width: 0;
+  gap: 14px;
   align-items: center;
 }
 
@@ -582,50 +424,79 @@
   display: inline-flex;
   gap: 5px;
   align-items: center;
+  white-space: nowrap;
 
   ion-icon {
-    width: 12px;
-    height: 12px;
+    width: 13px;
+    height: 13px;
+  }
+
+  &:first-child {
+    color: var(--accent-mint);
   }
 }
 
 .keyboard-hint kbd {
   display: inline-grid;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   place-items: center;
   color: var(--text-tertiary);
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-subtle);
-  border-radius: 1px;
+  border-radius: 3px;
   box-shadow: none;
-  font-family: inherit;
-  font-size: 8px;
+  font-size: 11px;
+}
+
+.composer-delivery-summary {
+  color: var(--accent);
+
+  > span {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 auto;
+    background: currentColor;
+    border-radius: 50%;
+    animation: connection-pulse 1.2s ease-in-out infinite;
+  }
+
+  &.failed {
+    color: var(--danger-text);
+
+    > span {
+      animation: none;
+    }
+  }
 }
 
 .retention-summary {
+  > span {
+    white-space: nowrap;
+  }
+
   button {
     display: inline-flex;
     gap: 5px;
     align-items: center;
-    padding: 3px 0;
+    padding: 4px 6px;
     color: var(--text-faint);
     background: transparent;
     border: 0;
-    font-size: 9px;
+    font-size: 12px;
+    white-space: nowrap;
 
     ion-icon {
-      width: 11px;
-      height: 11px;
+      width: 13px;
+      height: 13px;
     }
 
-    &:hover {
-      color: var(--danger);
+    &:hover:not(:disabled) {
+      color: var(--danger-text);
     }
 
     &:disabled {
-      cursor: not-allowed;
       opacity: 0.45;
     }
   }
@@ -639,7 +510,7 @@
   place-items: center;
   background: rgba(3, 3, 3, 0.94);
   border: 2px dashed var(--accent);
-  border-radius: 2px;
+  border-radius: var(--radius-lg);
   pointer-events: none;
 
   > div {
@@ -649,120 +520,59 @@
     text-align: center;
 
     ion-icon {
-      width: 48px;
-      height: 48px;
+      width: 52px;
+      height: 52px;
       margin-bottom: 18px;
       color: var(--accent);
     }
 
     strong {
-      color: white;
-      font-size: 24px;
+      font-size: 26px;
       letter-spacing: -0.03em;
     }
 
     span {
       margin-top: 8px;
       color: var(--text-secondary);
-      font-size: 13px;
+      font-size: 14px;
     }
   }
 }
 
-.curl-commands {
-  text-align: left;
-
-  > p {
-    margin: 0 0 16px;
-    color: var(--text-tertiary);
-    font-size: 12px;
-    line-height: 1.6;
-  }
-}
-
-.curl-command {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
-  padding: 14px;
-  text-align: left;
-  color: var(--text-primary);
-  background: var(--surface-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: 2px;
-
-  > span {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--text-secondary);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-
-    ion-icon {
-      width: 14px;
-      height: 14px;
-    }
-  }
-
-  code {
-    display: block;
-    margin-top: 10px;
-    overflow-wrap: anywhere;
-    color: var(--accent-bright);
-    font-size: 10px;
-    line-height: 1.55;
-  }
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.035);
-    border-color: var(--border-default);
-  }
-}
-
-@media (max-width: 800px) {
+@media (max-width: 860px) {
   .session-header-inner {
     width: calc(100% - 28px);
     gap: 14px;
   }
 
-  .session-brand > span:last-child,
-  .session-actions button span {
-    display: none;
+  .session-brand .brand-name,
+  .session-actions .button span,
+  .keyboard-hint,
+  .retention-summary > span {
+    display: none !important;
   }
 
   .session-identity {
-    padding-left: 16px;
+    padding-left: 14px;
   }
 
-  .session-actions button {
-    width: 38px;
+  .session-actions .button {
+    width: 40px;
     padding: 0;
   }
 
   .session-content {
     width: calc(100% - 28px);
   }
-
-  .composer-details {
-    gap: 10px;
-  }
-
-  .keyboard-hint,
-  .retention-summary > span {
-    display: none !important;
-  }
 }
 
 @media (max-width: 520px) {
   .session-header-inner {
-    min-height: 70px;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    min-height: 66px;
+    gap: 12px;
   }
 
-  .session-brand-mark {
+  .session-brand .brand-mark {
     width: 32px;
     height: 32px;
   }
@@ -771,50 +581,44 @@
     padding-left: 12px;
   }
 
-  .session-identity-label > span:first-child,
-  .session-copy-link,
-  .share-link-action {
-    display: none !important;
+  .session-identity-label .e2ee-badge {
+    display: none;
+  }
+
+  .session-id {
+    font-size: 14px;
   }
 
   .session-actions {
-    gap: 5px;
+    gap: 6px;
   }
 
   .session-content {
-    padding: 22px 0 32px;
-  }
-
-  .session-empty-state {
-    padding: 40px 10px;
+    padding: 20px 0 28px;
   }
 
   .empty-state-actions {
     width: 100%;
     flex-direction: column;
 
-    button {
+    .button {
       width: 100%;
     }
   }
 
   .session-footer {
-    padding: 10px;
-    padding-right: max(10px, var(--safe-area-right));
-    padding-bottom: max(10px, var(--safe-area-bottom));
-    padding-left: max(10px, var(--safe-area-left));
+    padding: 8px max(8px, var(--safe-area-right))
+      max(8px, var(--safe-area-bottom)) max(8px, var(--safe-area-left));
   }
 
   .session-composer {
-    min-height: 62px;
-    padding: 6px;
+    padding: 5px;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
     gap: 5px;
-    border-radius: 2px;
 
     textarea {
-      min-height: 46px;
-      padding-top: 13px;
+      min-height: 44px;
+      padding-top: 11px;
       font-size: 16px;
     }
   }
@@ -823,25 +627,15 @@
   .composer-send {
     width: 44px;
     height: 44px;
-    border-radius: 2px;
   }
 
   .composer-details {
     padding: 6px 3px 0;
   }
-
-  .composer-hints > span:first-child {
-    font-size: 0;
-
-    &::after {
-      font-size: 9px;
-      content: "Paste images supported";
-    }
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .session-loading span,
+  .connection-state > span,
   .composer-send,
   .composer-delivery-summary > span {
     animation: none;

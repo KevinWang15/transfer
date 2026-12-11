@@ -18,19 +18,13 @@ export function subscribeToFeedback(subscriber) {
   return () => subscribers.delete(subscriber);
 }
 
-export function showToast(
-  message,
-  { title, tone = "neutral", duration = 3200 } = {}
-) {
-  const toast = {
-    id: ++nextFeedbackId,
-    message,
-    title,
-    tone,
-    duration: Math.max(1000, duration),
-  };
-  publish({ type: "toast", toast });
-  return toast.id;
+export function toast(message, { tone = "neutral", duration = 3200 } = {}) {
+  const id = ++nextFeedbackId;
+  publish({
+    type: "toast",
+    toast: { id, message, tone, duration: Math.max(1000, duration) },
+  });
+  return id;
 }
 
 export function showDialog(options) {

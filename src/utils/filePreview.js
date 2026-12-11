@@ -1,5 +1,6 @@
 export const MAX_INLINE_IMAGE_BYTES = 12 * 1024 * 1024;
 
+// Raster formats browsers render safely in <img>. SVG is excluded on purpose.
 const previewableImageMimeTypes = new Map([
   ["apng", "image/apng"],
   ["avif", "image/avif"],
@@ -23,51 +24,12 @@ export function fileExtension(filename) {
     : "";
 }
 
-export function isPreviewableImage(filename) {
-  return previewableImageMimeType(filename) !== null;
-}
-
 export function previewableImageMimeType(filename) {
   return previewableImageMimeTypes.get(fileExtension(filename)) || null;
 }
 
-export function attachmentUrls(
-  apiBase,
-  accessKey,
-  filename,
-  fileReadHost = ""
-) {
-  let readBase = apiBase;
-  if (fileReadHost) {
-    const original = new URL(apiBase);
-    const override = new URL(
-      fileReadHost.includes("://")
-        ? fileReadHost
-        : `${original.protocol}//${fileReadHost}`
-    );
-    original.protocol = override.protocol;
-    original.hostname = override.hostname;
-    original.port = override.port;
-    readBase = original.toString();
-  }
-  const view = `${readBase}attachments/${encodeURIComponent(
-    String(accessKey)
-  )}?fileName=${encodeURIComponent(String(filename))}`;
-  return {
-    view,
-    download: isPreviewableImage(filename) ? `${view}&download=1` : view,
-  };
-}
-
-export function normalizedFileSize(size) {
-  if (size === null || size === undefined || size === "") {
-    return null;
-  }
-  const value = Number(size);
-  return Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
 export function isInlineImageSize(size) {
-  const value = normalizedFileSize(size);
-  return value !== null && value <= MAX_INLINE_IMAGE_BYTES;
+  return (
+    Number.isSafeInteger(size) && size >= 0 && size <= MAX_INLINE_IMAGE_BYTES
+  );
 }

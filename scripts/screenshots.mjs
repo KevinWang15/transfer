@@ -1,0 +1,131 @@
+// Captures UI screenshots from a running Transfer instance.
+//
+//   docker compose up -d
+//   docker compose --profile tools up -d chrome-dev
+//   node scripts/screenshots.mjs            # writes to ./e2e-artifacts/screens
+//
+// Override TRANSFER_BASE_URL, CDP_HOST, CDP_PORT, or SCREENSHOT_DIR as needed.
+import path from "node:path";
+
+import { connectBrowser } from "./lib/cdp.mjs";
+import { addFiles, sampleFilesScript } from "./lib/fixtures.mjs";
+
+const base = process.env.TRANSFER_BASE_URL || "http://localhost:3000";
+const out = path.resolve(process.env.SCREENSHOT_DIR || "e2e-artifacts/screens");
+const only = process.argv.slice(2);
+const password = "orbit-velvet-42-lantern";
+const shots = [];
+
+async function shot(page, name) {
+  if (only.length && !only.some((prefix) => name.startsWith(prefix))) return;
+  shots.push(await page.screenshot(path.join(out, `${name}.png`)));
+  console.log(`saved ${name}.png`);
+}
+
+const browser = await connectBrowser();
+try {
+  const desktop = await browser.newIsolatedPage({ width: 1440, height: 900 });
+  await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  await shot(desktop, "01-home");
+
+  await desktop.click(".home-actions .button.is-primary");
+  await desktop.waitFor("!!document.querySelector('.unlock-card.is-create')");
+  await shot(desktop, "02-create-session");
+
+  await desktop.type("input[autocomplete='new-password']", password);
+  await desktop.type("input[id$='-confirm']", password);
+  await shot(desktop, "03-create-session-filled");
+  await desktop.click(".unlock-submit");
+  await desktop.waitFor(
+    "!!document.querySelector('.session-empty-state')",
+    "empty session",
+    30000
+  );
+  await desktop.waitFor(
+    "!!document.querySelector('.connection-state.connected')"
+  );
+  await shot(desktop, "04-empty-session");
+
+  const sessionUrl = await desktop.evaluate("location.href");
+
+  await desktop.type(
+    "textarea",
+    "Design handoff is ready. Everything in this session is encrypted before it leaves the browser."
+  );
+  await desktop.press("Enter", { modifiers: 2 });
+  await desktop.waitFor(
+    "document.querySelectorAll('.message-text:not(.delivery-sending)').length === 1"
+  );
+  await desktop.evaluate(sampleFilesScript);
+  await addFiles(desktop, ["image", "pdf"]);
+  await desktop.waitFor(
+    "document.querySelectorAll('.message-file').length === 2 && !!document.querySelector('.image-file-preview.is-decrypted img')",
+    "uploaded files",
+    30000
+  );
+  await desktop.waitFor(
+    "!document.querySelector('.upload-progress-panel')",
+    "upload panel to close",
+    15000
+  );
+  await shot(desktop, "05-session-with-items");
+
+  // Another device: a separate browser profile with no stored key.
+  const phone = await browser.newIsolatedPage({
+    width: 390,
+    height: 844,
+    mobile: true,
+    scale: 2,
+  });
+  await phone.goto(
+    sessionUrl,
+    "!!document.querySelector('.unlock-card.is-join')"
+  );
+  await shot(phone, "06-mobile-unlock");
+  await phone.type("input[autocomplete='current-password']", "wrong-password");
+  await phone.click(".unlock-submit");
+  await phone.waitFor("!!document.querySelector('.unlock-error')");
+  await shot(phone, "07-mobile-wrong-password");
+  await phone.type("input[autocomplete='current-password']", password);
+  await phone.click(".unlock-submit");
+  await phone.waitFor(
+    "document.querySelectorAll('.message').length === 3",
+    "decrypted history",
+    30000
+  );
+  await phone.waitFor(
+    "!!document.querySelector('.image-file-preview.is-decrypted img')"
+  );
+  await shot(phone, "08-mobile-session");
+
+  await phone.type("textarea", "Got it on my phone 👍");
+  await phone.press("Enter", { modifiers: 2 });
+  await desktop.waitFor(
+    "document.querySelectorAll('.message').length === 4",
+    "live message",
+    15000
+  );
+  await shot(desktop, "09-desktop-live-update");
+
+  await desktop.click(".session-actions .button.is-primary");
+  await desktop.waitFor("!!document.querySelector('.share-qr img')");
+  await shot(desktop, "10-share-dialog");
+  await desktop.press("Escape");
+
+  await desktop.click(".image-file-preview.is-decrypted");
+  await desktop.waitFor(
+    "!!document.querySelector('.feedback-dialog-image.lightbox img')"
+  );
+  await shot(desktop, "11-image-viewer");
+  await desktop.press("Escape");
+
+  const home = await browser.newPage({ width: 1440, height: 900 });
+  await home.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  const errors = browser.pages.flatMap((page) => page.errors);
+  if (errors.length) {
+    console.error("page errors:", JSON.stringify(errors, null, 2));
+    process.exitCode = 1;
+  }
+} finally {
+  await browser.close();
+}

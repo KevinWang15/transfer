@@ -8,7 +8,6 @@ import {
   notificationsOutline,
 } from "ionicons/icons/index.js";
 import { subscribeToFeedback } from "../utils/feedback.js";
-import { hasNativeDialogSupport } from "../utils/browserCompatibility.js";
 import "./FeedbackHost.scss";
 
 const toneIcons = {
@@ -42,8 +41,7 @@ export default function FeedbackHost() {
 
   const resolveDialog = useCallback((id, result) => {
     setDialogs((current) => {
-      const dialog = current.find((candidate) => candidate.id === id);
-      dialog?.resolve(result);
+      current.find((candidate) => candidate.id === id)?.resolve(result);
       return current.filter((candidate) => candidate.id !== id);
     });
   }, []);
@@ -60,18 +58,17 @@ export default function FeedbackHost() {
     </div>
   );
 
-  return (
-    <>
-      {!dialogs[0] && toastRegion}
-      {dialogs[0] && (
-        <FeedbackDialog
-          dialog={dialogs[0]}
-          key={dialogs[0].id}
-          onResolve={resolveDialog}
-          toastRegion={toastRegion}
-        />
-      )}
-    </>
+  // A modal <dialog> makes the rest of the page inert, so toasts render
+  // inside the open dialog to stay visible and interactive.
+  return dialogs[0] ? (
+    <FeedbackDialog
+      dialog={dialogs[0]}
+      key={dialogs[0].id}
+      onResolve={resolveDialog}
+      toastRegion={toastRegion}
+    />
+  ) : (
+    toastRegion
   );
 }
 
@@ -83,27 +80,21 @@ function FeedbackToast({ toast, onDismiss }) {
   const startedAtRef = useRef(Date.now());
 
   const dismiss = useCallback(() => {
-    if (leaving) {
-      return;
-    }
+    if (leaving) return;
     window.clearTimeout(timeoutRef.current);
     setLeaving(true);
     window.setTimeout(() => onDismiss(toast.id), 180);
   }, [leaving, onDismiss, toast.id]);
 
   const resume = useCallback(() => {
-    if (!paused) {
-      return;
-    }
+    if (!paused) return;
     setPaused(false);
     startedAtRef.current = Date.now();
     timeoutRef.current = window.setTimeout(dismiss, remainingRef.current);
   }, [dismiss, paused]);
 
   const pause = useCallback(() => {
-    if (paused) {
-      return;
-    }
+    if (paused) return;
     window.clearTimeout(timeoutRef.current);
     remainingRef.current = Math.max(
       0,
@@ -113,15 +104,12 @@ function FeedbackToast({ toast, onDismiss }) {
   }, [paused]);
 
   useEffect(() => {
-    if (leaving) {
-      return undefined;
-    }
+    if (leaving) return undefined;
     startedAtRef.current = Date.now();
     timeoutRef.current = window.setTimeout(dismiss, remainingRef.current);
     return () => window.clearTimeout(timeoutRef.current);
   }, [dismiss, leaving]);
 
-  const icon = toneIcons[toast.tone] || toneIcons.neutral;
   return (
     <article
       className={`feedback-toast tone-${toast.tone} ${
@@ -132,12 +120,9 @@ function FeedbackToast({ toast, onDismiss }) {
       onMouseLeave={resume}
     >
       <span className="feedback-toast-icon" aria-hidden="true">
-        <IonIcon icon={icon} />
+        <IonIcon icon={toneIcons[toast.tone] || toneIcons.neutral} />
       </span>
-      <span className="feedback-toast-copy">
-        {toast.title && <strong>{toast.title}</strong>}
-        <span>{toast.message}</span>
-      </span>
+      <span className="feedback-toast-copy">{toast.message}</span>
       <button type="button" onClick={dismiss} aria-label="Dismiss notification">
         <IonIcon icon={closeOutline} />
       </button>
@@ -157,24 +142,18 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
   const confirmRef = useRef(null);
   const cancelRef = useRef(null);
   const closeRef = useRef(null);
-  const restoreFocusRef = useRef(document.activeElement);
-  const [inputValue, setInputValue] = useState(
-    options.input?.defaultValue || ""
-  );
+  const [inputValue, setInputValue] = useState("");
   const [validationError, setValidationError] = useState("");
   const titleId = `feedback-dialog-title-${dialog.id}`;
   const descriptionId = `feedback-dialog-description-${dialog.id}`;
   const errorId = `feedback-dialog-error-${dialog.id}`;
-  const supportsNativeDialog = hasNativeDialogSupport();
 
-  const dismiss = useCallback(() => {
-    if (options.dismissible === false) {
-      return;
-    }
-    onResolve(dialog.id, { isConfirmed: false, value: null });
-  }, [dialog.id, onResolve, options.dismissible]);
+  const dismiss = useCallback(
+    () => onResolve(dialog.id, { isConfirmed: false, value: null }),
+    [dialog.id, onResolve]
+  );
 
-  const confirm = useCallback(() => {
+  const confirm = () => {
     const error = options.validate?.(inputValue);
     if (error) {
       setValidationError(error);
@@ -182,224 +161,140 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
       return;
     }
     onResolve(dialog.id, { isConfirmed: true, value: inputValue });
-  }, [dialog.id, inputValue, onResolve, options]);
+  };
 
   useEffect(() => {
     const element = dialogRef.current;
-    const previousBodyOverflow = document.body.style.overflow;
-    if (supportsNativeDialog && !element.open) {
-      element.showModal();
-    } else if (!supportsNativeDialog) {
-      document.body.style.overflow = "hidden";
-    }
-    window.requestAnimationFrame(() => {
-      const preferredAction =
-        options.tone === "danger" ? cancelRef.current : confirmRef.current;
-      (
-        inputRef.current ||
-        preferredAction ||
-        closeRef.current ||
-        element
-      ).focus();
-    });
-    const restoreFocus = restoreFocusRef.current;
+    const restoreFocus = document.activeElement;
+    element.showModal();
+    // Destructive dialogs focus the safe choice first.
+    const preferred =
+      options.tone === "danger" ? cancelRef.current : confirmRef.current;
+    (inputRef.current || preferred || closeRef.current).focus();
     return () => {
-      if (
-        supportsNativeDialog &&
-        element.open &&
-        typeof element.close === "function"
-      ) {
-        element.close();
-      }
-      if (!supportsNativeDialog) {
-        document.body.style.overflow = previousBodyOverflow;
-      }
+      element.close();
       restoreFocus?.focus?.();
     };
-  }, [options.tone, supportsNativeDialog]);
-
-  const handleFallbackKeyDown = (event) => {
-    if (supportsNativeDialog) {
-      return;
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      dismiss();
-      return;
-    }
-    if (event.key !== "Tab") {
-      return;
-    }
-
-    const element = dialogRef.current;
-    const focusable = Array.from(
-      element.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      )
-    ).filter((candidate) => !candidate.hidden);
-    if (!focusable.length) {
-      event.preventDefault();
-      element.focus();
-      return;
-    }
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  }, [options.tone]);
 
   const tone = options.tone || "neutral";
   const icon = options.icon || toneIcons[tone] || toneIcons.neutral;
   const hasFooter = !options.hideConfirm || options.showCancel;
-  const DialogElement = supportsNativeDialog ? "dialog" : "div";
-  const dialogCompatibilityProps = supportsNativeDialog
-    ? {
-        onCancel: (event) => {
-          event.preventDefault();
-          dismiss();
-        },
-      }
-    : { role: "dialog", "aria-modal": "true" };
 
   return (
-    <div
-      className="feedback-dialog-layer"
+    <dialog
+      ref={dialogRef}
+      className={`feedback-dialog tone-${tone} size-${
+        options.size || "default"
+      }`}
+      aria-labelledby={titleId}
+      aria-describedby={options.description ? descriptionId : undefined}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          dismiss();
-        }
+        // A press on the backdrop lands on the <dialog> element itself.
+        if (event.target === event.currentTarget) dismiss();
       }}
     >
-      <DialogElement
-        ref={dialogRef}
-        className={`feedback-dialog tone-${tone} size-${
-          options.size || "default"
-        }`}
-        tabIndex="-1"
-        aria-labelledby={titleId}
-        aria-describedby={options.description ? descriptionId : undefined}
-        {...dialogCompatibilityProps}
-        onKeyDown={handleFallbackKeyDown}
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget) {
-            dismiss();
-          }
+      {toastRegion}
+      <form
+        method="dialog"
+        className="feedback-dialog-surface"
+        onSubmit={(event) => {
+          event.preventDefault();
+          confirm();
         }}
       >
-        {toastRegion}
-        <form
-          method="dialog"
-          className="feedback-dialog-surface"
-          onSubmit={(event) => {
-            event.preventDefault();
-            confirm();
-          }}
+        <button
+          ref={closeRef}
+          type="button"
+          className="feedback-dialog-close"
+          onClick={dismiss}
+          aria-label="Close dialog"
         >
-          {options.showClose !== false && (
-            <button
-              ref={closeRef}
-              type="button"
-              className="feedback-dialog-close"
-              onClick={dismiss}
-              aria-label="Close dialog"
-            >
-              <IonIcon icon={closeOutline} />
-            </button>
-          )}
+          <IonIcon icon={closeOutline} />
+        </button>
 
-          <div className="feedback-dialog-heading">
-            {icon && (
-              <span className="feedback-dialog-icon" aria-hidden="true">
-                <IonIcon icon={icon} />
+        <div className="feedback-dialog-heading">
+          <span className="feedback-dialog-icon" aria-hidden="true">
+            <IonIcon icon={icon} />
+          </span>
+          <div>
+            {options.eyebrow && <span>{options.eyebrow}</span>}
+            <h2 id={titleId}>{options.title}</h2>
+          </div>
+        </div>
+
+        {options.description && (
+          <p id={descriptionId} className="feedback-dialog-description">
+            {options.description}
+          </p>
+        )}
+
+        {options.image && (
+          <div
+            className={`feedback-dialog-image ${
+              options.image.variant || "preview"
+            }`}
+          >
+            <img src={options.image.src} alt={options.image.alt || ""} />
+          </div>
+        )}
+
+        {options.input && (
+          <label className="feedback-dialog-field">
+            <span>{options.input.label}</span>
+            <input
+              ref={inputRef}
+              type="text"
+              value={inputValue}
+              placeholder={options.input.placeholder}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              maxLength={options.input.maxLength}
+              aria-invalid={Boolean(validationError)}
+              aria-describedby={validationError ? errorId : undefined}
+              onChange={(event) => {
+                setInputValue(event.target.value);
+                setValidationError("");
+              }}
+            />
+            {validationError && (
+              <span id={errorId} className="feedback-dialog-error" role="alert">
+                <IonIcon icon={alertCircleOutline} />
+                {validationError}
               </span>
             )}
-            <div>
-              {options.eyebrow && <span>{options.eyebrow}</span>}
-              <h2 id={titleId}>{options.title}</h2>
-            </div>
+          </label>
+        )}
+
+        {options.content && (
+          <div className="feedback-dialog-content">{options.content}</div>
+        )}
+
+        {hasFooter && (
+          <div className="feedback-dialog-actions">
+            {options.showCancel && (
+              <button
+                ref={cancelRef}
+                type="button"
+                className="secondary"
+                onClick={dismiss}
+              >
+                {options.cancelLabel || "Cancel"}
+              </button>
+            )}
+            {!options.hideConfirm && (
+              <button ref={confirmRef} type="submit" className="primary">
+                {options.confirmLabel || "Continue"}
+              </button>
+            )}
           </div>
-
-          {options.description && (
-            <p id={descriptionId} className="feedback-dialog-description">
-              {options.description}
-            </p>
-          )}
-
-          {options.image && (
-            <div
-              className={`feedback-dialog-image ${
-                options.image.variant || "preview"
-              }`}
-            >
-              <img src={options.image.src} alt={options.image.alt || ""} />
-            </div>
-          )}
-
-          {options.input && (
-            <label className="feedback-dialog-field">
-              <span>{options.input.label}</span>
-              <input
-                ref={inputRef}
-                type={options.input.type || "text"}
-                value={inputValue}
-                placeholder={options.input.placeholder}
-                autoComplete={options.input.autoComplete || "off"}
-                autoCapitalize={options.input.autoCapitalize || "off"}
-                spellCheck={options.input.spellCheck ?? false}
-                maxLength={options.input.maxLength}
-                aria-invalid={Boolean(validationError)}
-                aria-describedby={validationError ? errorId : undefined}
-                onChange={(event) => {
-                  setInputValue(event.target.value);
-                  if (validationError) {
-                    setValidationError("");
-                  }
-                }}
-              />
-              {validationError && (
-                <span
-                  id={errorId}
-                  className="feedback-dialog-error"
-                  role="alert"
-                >
-                  <IonIcon icon={alertCircleOutline} />
-                  {validationError}
-                </span>
-              )}
-            </label>
-          )}
-
-          {options.content && (
-            <div className="feedback-dialog-content">{options.content}</div>
-          )}
-
-          {hasFooter && (
-            <div className="feedback-dialog-actions">
-              {options.showCancel && (
-                <button
-                  ref={cancelRef}
-                  type="button"
-                  className="secondary"
-                  onClick={dismiss}
-                >
-                  {options.cancelLabel || "Cancel"}
-                </button>
-              )}
-              {!options.hideConfirm && (
-                <button ref={confirmRef} type="submit" className="primary">
-                  {options.confirmLabel || "Continue"}
-                </button>
-              )}
-            </div>
-          )}
-        </form>
-      </DialogElement>
-    </div>
+        )}
+      </form>
+    </dialog>
   );
 }

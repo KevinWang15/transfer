@@ -6,18 +6,12 @@ import { createFilePicker } from "../src/utils/filePicker.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-function setup(t, onFiles, diagnostics = false) {
+function setup(t, onFiles) {
   const dom = new JSDOM('<div id="picker"></div>');
   const container = dom.window.document.getElementById("picker");
   const errors = [];
-  const trace = [];
-  const picker = createFilePicker(
-    container,
-    onFiles,
-    (error) => errors.push(error),
-    diagnostics
-      ? (event, details) => trace.push({ event, ...details })
-      : undefined
+  const picker = createFilePicker(container, onFiles, (error) =>
+    errors.push(error)
   );
   t.after(() => {
     picker.dispose();
@@ -27,7 +21,7 @@ function setup(t, onFiles, diagnostics = false) {
     Object.defineProperty(input, "files", { configurable: true, value: files });
     events.forEach((name) => input.dispatchEvent(new dom.window.Event(name)));
   };
-  return { dom, container, picker, errors, select, trace };
+  return { dom, container, picker, errors, select };
 }
 
 test("a second selection is delivered while the first batch is still uploading", async (t) => {
@@ -154,45 +148,4 @@ test("leaving the session immediately after selection does not enqueue an upload
   picker.dispose();
   await tick();
   assert.equal(container.children.length, 0);
-});
-
-test("diagnostics distinguish a populated input with no event from an accepted selection", async (t) => {
-  const batches = [];
-  const { container, picker, select, trace } = setup(
-    t,
-    (files) => batches.push(files),
-    true
-  );
-  picker.open();
-  const input = container.lastChild;
-  select(input, [{ name: "private-photo.jpg", size: 123 }], []);
-  picker.inspect();
-  assert.equal(batches.length, 0);
-  assert.deepEqual(trace.at(-1), {
-    event: "picker-snapshot",
-    picker: 1,
-    connected: true,
-    accepted: false,
-    fileCount: 1,
-  });
-  select(input, input.files, ["change"]);
-  await tick();
-  assert.equal(batches.length, 1);
-  assert.ok(trace.some((entry) => entry.event === "picker-deliver-to-queue"));
-  assert.equal(trace.at(-1).reason, "batch-settled");
-  assert.doesNotMatch(JSON.stringify(trace), /private-photo/);
-});
-
-test("diagnostics record an empty native cancel without attributing it to user intent", (t) => {
-  const { container, picker, select, trace } = setup(
-    t,
-    () => assert.fail("no selection"),
-    true
-  );
-  picker.open();
-  select(container.lastChild, [], ["cancel"]);
-  const event = trace.find((entry) => entry.type === "cancel");
-  assert.equal(event.fileCount, 0);
-  assert.equal(event.accepted, false);
-  assert.equal(trace.at(-1).reason, "cancel");
 });

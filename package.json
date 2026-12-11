@@ -1,24 +1,23 @@
 {
   "name": "transfer",
-  "version": "0.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "start-frontend": "react-scripts start",
+    "build": "BUILD_PATH=server/frontend INLINE_RUNTIME_CHUNK=false GENERATE_SOURCEMAP=false react-scripts build",
+    "test": "node --test --test-concurrency=1",
+    "format": "prettier --write ."
   },
   "dependencies": {
     "@ionic/react": "^7.0.12",
-    "@modelcontextprotocol/node": "^2.0.0",
-    "@modelcontextprotocol/server": "^2.0.0",
-    "@testing-library/jest-dom": "^5.16.5",
-    "@testing-library/react": "^13.4.0",
-    "@testing-library/user-event": "^13.5.0",
-    "bootstrap": "^5.3.0",
     "cors": "^2.8.5",
     "express": "^4.18.2",
     "ionicons": "^7.1.2",
-    "multer": "^1.4.5-lts.1",
-    "prettier": "^2.8.8",
     "qrcode": "^1.5.3",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
@@ -27,41 +26,29 @@
     "sass": "^1.63.2",
     "socket.io": "^4.6.2",
     "socket.io-client": "^4.6.2",
-    "sqlite3": "^5.1.6",
-    "uuid": "^9.0.0",
-    "web-vitals": "^2.1.4",
-    "zod": "^4.4.3"
+    "sqlite3": "^5.1.6"
   },
-  "scripts": {
-    "test": "node --test --test-concurrency=1",
-    "start-frontend": "react-scripts start",
-    "build-frontend": "react-scripts build",
-    "dev": "./rundev.sh",
-    "build": "./build.sh",
-    "start-server": "node ./server/index.js",
-    "serve-prod": "pm2 start ./pm2.config.cjs"
+  "devDependencies": {
+    "jsdom": "^16.7.0",
+    "prettier": "^2.8.8"
   },
   "eslintConfig": {
     "extends": [
-      "react-app",
-      "react-app/jest"
+      "react-app"
     ]
   },
   "browserslist": {
     "production": [
-      "firefox >= 66",
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
+      "chrome >= 111",
+      "edge >= 111",
+      "firefox >= 121",
+      "safari >= 16.4",
+      "ios_saf >= 16.4"
     ],
     "development": [
-      "firefox >= 66",
       "last 1 chrome version",
       "last 1 firefox version",
       "last 1 safari version"
     ]
-  },
-  "devDependencies": {
-    "@modelcontextprotocol/client": "^2.0.0"
   }
 }
