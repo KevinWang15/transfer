@@ -10,10 +10,12 @@ import {
   sendOutline,
   shareSocialOutline,
   shieldCheckmarkOutline,
+  terminalOutline,
   trashOutline,
 } from "ionicons/icons/index.js";
 
 import ApiClient, { API_BASE } from "../apiclient/apiClient.js";
+import ApiAccess from "../components/ApiAccess.js";
 import Brand from "../components/Brand.js";
 import Message from "../components/Message.js";
 import ShareSession from "../components/ShareSession.js";
@@ -249,6 +251,17 @@ class Session extends React.Component {
       size: "compact",
       hideConfirm: true,
       content: <ShareSession sessionId={this.sessionId} />,
+    });
+  };
+
+  showApiAccess = () => {
+    showDialog({
+      icon: terminalOutline,
+      eyebrow: "Scripts and agents",
+      title: "Command line and MCP",
+      size: "wide",
+      hideConfirm: true,
+      content: <ApiAccess sessionId={this.sessionId} />,
     });
   };
 
@@ -878,6 +891,16 @@ class Session extends React.Component {
               >
                 <IonIcon icon={shareSocialOutline} aria-hidden="true" />
                 <span>Share</span>
+              </button>
+              <button
+                type="button"
+                className="button is-small"
+                onClick={this.showApiAccess}
+                aria-label="Command line and MCP access"
+                title="Command line and MCP access"
+              >
+                <IonIcon icon={terminalOutline} aria-hidden="true" />
+                <span>API</span>
               </button>
               <button
                 type="button"

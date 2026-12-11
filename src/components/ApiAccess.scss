@@ -1,0 +1,58 @@
+.api-access {
+  > p {
+    margin: 0 0 14px;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  h3 {
+    margin: 22px 0 8px;
+    font-size: 15px;
+    font-weight: 680;
+  }
+}
+
+.api-snippet {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 14px;
+  text-align: left;
+  background: #050505;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--text-tertiary);
+    font-size: 12px;
+    font-weight: 650;
+
+    ion-icon {
+      width: 15px;
+      height: 15px;
+    }
+  }
+
+  code {
+    display: block;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+    color: var(--accent-bright);
+    font-size: 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: var(--border-default);
+
+    > span {
+      color: var(--text-primary);
+    }
+  }
+}

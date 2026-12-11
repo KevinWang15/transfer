@@ -53,9 +53,16 @@ function partPath(uploadId, index) {
   return path.join(uploadDirectory(uploadId), `${index}.part`);
 }
 
-function blobPath(blobId) {
+export function blobPath(blobId) {
   assertUploadId(blobId);
   return path.join(blobRoot, blobId);
+}
+
+// Files are assembled under a staging name, then renamed into place.
+// Abandoned staging files are removed by the stale-upload sweep.
+export function stagingPath(blobId) {
+  assertUploadId(blobId);
+  return path.join(blobRoot, `${STAGING_PREFIX}${blobId}`);
 }
 
 function maxChunkSize() {
@@ -316,7 +323,7 @@ async function performCompletion(roomId, uploadId, request, { io }) {
     const blobSize =
       manifest.totalChunks * encryptedChunkBytes(manifest.chunkSize);
     const published = blobPath(uploadId);
-    const staging = path.join(blobRoot, `${STAGING_PREFIX}${uploadId}`);
+    const staging = stagingPath(uploadId);
     let message;
     try {
       await pipeline(

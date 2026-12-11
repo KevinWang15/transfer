@@ -158,7 +158,7 @@ export async function uploadFile(vault, file, { name, onProgress }) {
     const chunk = (index) => ({
       uploadId: record.uploadId,
       index,
-      totalChunks: record.totalChunks,
+      final: index === record.totalChunks - 1,
       chunkSize: record.chunkSize,
       size: file.size,
     });

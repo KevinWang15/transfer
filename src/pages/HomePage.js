@@ -55,7 +55,7 @@ export default function HomePage() {
       validate: (value) =>
         parseSessionReference(value)
           ? undefined
-          : "Enter a session link or an ID of up to 128 characters.",
+          : "Enter a session link, or an ID of up to 128 characters without spaces, slashes, or colons.",
       showCancel: true,
       confirmLabel: "Continue",
     });

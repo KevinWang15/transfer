@@ -109,6 +109,12 @@ export async function createRoom(roomId, { salt, kdf, token }) {
   return { exists: true, salt, kdf: normalizedKdf };
 }
 
+// Lets callers refuse a locked-out client before doing expensive work, such
+// as deriving keys from a password.
+export function assertAttemptAllowed(roomId, clientAddress) {
+  assertNotLimited(failureKey(roomId, clientAddress));
+}
+
 export async function authenticate(roomId, token, clientAddress) {
   assertRoomId(roomId);
   const key = failureKey(roomId, clientAddress);

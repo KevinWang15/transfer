@@ -112,6 +112,11 @@ try {
   await shot(desktop, "10-share-dialog");
   await desktop.press("Escape");
 
+  await desktop.click("button[aria-label='Command line and MCP access']");
+  await desktop.waitFor("!!document.querySelector('.api-access')");
+  await shot(desktop, "12-api-dialog");
+  await desktop.press("Escape");
+
   await desktop.click(".image-file-preview.is-decrypted");
   await desktop.waitFor(
     "!!document.querySelector('.feedback-dialog-image.lightbox img')"

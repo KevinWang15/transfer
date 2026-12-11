@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
-import net from "node:net";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { io } from "socket.io-client";
 
 import { bytesToBase64Url } from "../src/crypto/encoding.js";
@@ -18,59 +14,13 @@ import {
 } from "../src/crypto/fileCrypto.js";
 import { deriveSessionKeys, roomIdForSession } from "../src/crypto/keys.js";
 import { CHUNK_OVERHEAD_BYTES, SOCKET_EVENTS } from "../src/shared/protocol.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+import { readAllFiles, startServer } from "./support/server.js";
 const parameters = {
   salt: bytesToBase64Url(new Uint8Array(16).fill(3)),
   kdf: { name: "PBKDF2", hash: "SHA-256", iterations: 100000 },
 };
 const SECRET_TEXT = "PLAINTEXT-CANARY-hunter2";
 const SECRET_NAME = "CANARY-quarterly-report.pdf";
-
-async function freePort() {
-  const server = net.createServer();
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
-  await new Promise((resolve) => server.close(resolve));
-  return port;
-}
-
-async function startServer(env = {}) {
-  const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "transfer-test-"));
-  const port = await freePort();
-  const child = spawn(process.execPath, [path.join(root, "server/index.js")], {
-    cwd: dataDir,
-    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ...env },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let output = "";
-  child.stdout.on("data", (chunk) => (output += chunk));
-  child.stderr.on("data", (chunk) => (output += chunk));
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(output)), 15000);
-    const poll = setInterval(() => {
-      if (output.includes("server listening")) {
-        clearInterval(poll);
-        clearTimeout(timer);
-        resolve();
-      }
-    }, 20);
-    child.once("exit", (code) => {
-      clearInterval(poll);
-      reject(new Error(`server exited (${code}):\n${output}`));
-    });
-  });
-  const base = `http://127.0.0.1:${port}`;
-  return {
-    base,
-    dataDir,
-    async close() {
-      child.kill("SIGTERM");
-      await new Promise((resolve) => child.once("exit", resolve));
-      await fs.rm(dataDir, { recursive: true, force: true });
-    },
-  };
-}
 
 function client(base) {
   return async (method, route, { token, json, body, headers = {} } = {}) => {
@@ -101,19 +51,6 @@ async function createSession(api, name, password = "correct horse battery") {
   });
   assert.equal(created.status, 201, JSON.stringify(created.data));
   return { roomId, ...keys };
-}
-
-async function readAllFiles(directory) {
-  const contents = [];
-  for (const entry of await fs.readdir(directory, {
-    withFileTypes: true,
-    recursive: true,
-  })) {
-    if (entry.isFile()) {
-      contents.push(await fs.readFile(path.join(entry.parentPath, entry.name)));
-    }
-  }
-  return Buffer.concat(contents);
 }
 
 function connect(base, auth) {
@@ -346,7 +283,7 @@ test("encrypted chunked uploads assemble, download, and delete", async (t) => {
       encryptChunk(
         key,
         original.subarray(index * chunkSize, (index + 1) * chunkSize),
-        { ...file, index }
+        { ...file, index, final: index === 2 }
       )
     )
   );

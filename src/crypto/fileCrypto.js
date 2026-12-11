@@ -16,6 +16,11 @@ import {
 // Each file gets its own random key, which travels to other devices only
 // inside the encrypted file message. Chunks are padded to a fixed size so the
 // server learns the file size only to within one chunk.
+//
+// Each chunk's authenticated data binds it to its file, its position, and
+// whether it is the last chunk, so chunks can't be reordered, mixed between
+// files, or truncated. Marking the last chunk (rather than including the
+// total count) lets the server encrypt API uploads as they stream in.
 
 export function createFileKey() {
   return bytesToBase64Url(randomBytes(32));
@@ -31,8 +36,10 @@ export function importFileKey(encodedKey) {
   );
 }
 
-function chunkAdditionalData({ uploadId, index, totalChunks }) {
-  return utf8(`${CRYPTO_LABELS.chunk}\n${uploadId}\n${index}\n${totalChunks}`);
+function chunkAdditionalData({ uploadId, index, final }) {
+  return utf8(
+    `${CRYPTO_LABELS.chunk}\n${uploadId}\n${index}\n${final ? 1 : 0}`
+  );
 }
 
 // Small files use the smallest power-of-two chunk that fits them, so a
@@ -111,7 +118,7 @@ export async function* decryptStream(reader, file, key) {
     yield await decryptChunk(key, take(), {
       uploadId: file.uploadId,
       index,
-      totalChunks: file.totalChunks,
+      final: index === file.totalChunks - 1,
       chunkSize: file.chunkSize,
       size: file.size,
     });

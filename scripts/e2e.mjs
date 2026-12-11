@@ -229,6 +229,43 @@ try {
   assert.equal(download[1].name, largeFile.name);
   pass("a large file streams to disk, decrypted and byte-identical");
 
+  // The command-line API writes the same encrypted format browsers read.
+  const cliFile = { name: "from-cli.bin", size: 300 * 1024 + 5 };
+  const cliForm = new FormData();
+  cliForm.append("file", new Blob([patternBytes(cliFile.size)]), cliFile.name);
+  const cliUpload = await fetch(`${apiBase}/file`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${sessionId}:${password}`).toString(
+        "base64"
+      )}`,
+    },
+    body: cliForm,
+  }).then((response) => response.json());
+  assert.equal(cliUpload.success, true, JSON.stringify(cliUpload));
+  await phone.waitFor(
+    "[...document.querySelectorAll('.message-file .message-sender')].some((node) => node.textContent === 'Command line')",
+    "API upload on the phone"
+  );
+  const beforeCli = new Set(browser.downloads.keys());
+  await phone.click(
+    `.file-primary-action[aria-label='Download ${cliFile.name}']`
+  );
+  const cliDownload = await waitFor(
+    () =>
+      [...browser.downloads.entries()].find(
+        ([guid, entry]) => !beforeCli.has(guid) && entry.state === "completed"
+      ),
+    "API file download",
+    60000
+  );
+  const cliSaved = await fs.readFile(path.join(downloadDir, cliDownload[0]));
+  assert.equal(
+    crypto.createHash("sha256").update(cliSaved).digest("hex"),
+    crypto.createHash("sha256").update(patternBytes(cliFile.size)).digest("hex")
+  );
+  pass("a file uploaded with the command-line API decrypts in the browser");
+
   // Deletion propagates.
   await desktop.hover(".message-text");
   await desktop.click(".message-text .message-delete-action");
@@ -237,7 +274,7 @@ try {
   );
   await desktop.click(".feedback-dialog .primary");
   await phone.waitFor(
-    "document.querySelectorAll('.message').length === 3",
+    "document.querySelectorAll('.message').length === 4",
     "deletion on phone"
   );
   pass("deleting a message removes it on every device");
@@ -245,11 +282,11 @@ try {
   // Remembered keys unlock without the password; locking forgets them.
   await phone.goto(
     `${base}/s/${sessionId}`,
-    "document.querySelectorAll('.message').length === 3"
+    "document.querySelectorAll('.message').length === 4"
   );
   pass("a remembered session reopens without the password");
 
-  await desktop.click(".session-actions .button:not(.is-primary)");
+  await desktop.click("button[aria-label='Lock session on this device']");
   await desktop.waitFor(
     "!!document.querySelector('.feedback-dialog .primary')"
   );

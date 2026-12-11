@@ -18,6 +18,7 @@ can't read what you send.
 - Parallel, resumable uploads and streamed downloads for large files
 - Image paste, decrypted image previews, and live updates across devices
 - Share sheet with link and QR code, and per-device lock
+- Command-line API and MCP endpoint for scripts and AI agents
 - Automatic cleanup of old messages, files, and abandoned uploads
 
 ![A Transfer session with text, image, and file messages](./docs/images/transfer-session.png)
@@ -83,9 +84,9 @@ the file and their position. The file key travels inside the encrypted message.
 
 **What the server and its operator can see.** When a session was created and
 last used, how many messages it has, approximate sizes, upload and download
-times, and client IP addresses. API requests identify a session by a SHA-256
-digest of its ID, but page URLs contain the session ID itself, so it can appear
-in web server or proxy logs. The ID is a locator, not a secret.
+times, and client IP addresses. The browser app identifies a session to the
+API by a SHA-256 digest of its ID, but page URLs and the command-line API carry
+the session ID itself, so it can appear in web server or proxy logs. The ID is a locator, not a secret.
 
 **Limits to be aware of:**
 
@@ -96,6 +97,13 @@ in web server or proxy logs. The ID is a locator, not a secret.
   and session every 10 minutes).
 - **Passwords can't be changed or recovered.** Anyone who knows the password
   can read, post, delete items, or clear the session.
+- **The command-line API and MCP receive the password.** Scripts and agents
+  can't run the browser's encryption, so they send the session password to the
+  server, which encrypts and decrypts on their behalf. The server uses it only
+  within that request and never stores, caches, or logs it, and the test suite
+  checks the server's output and data for it. This relies on trusting the
+  server and the HTTPS gateways in front of it. Browser sessions never send the
+  password.
 - **The server delivers the app.** As with any web-based end-to-end
   encryption, a compromised or malicious server could ship modified JavaScript
   that captures passwords. Self-host it, serve it over HTTPS, and keep it
@@ -108,6 +116,88 @@ in web server or proxy logs. The ID is a locator, not a secret.
   a session with a memorable ID through **Join a session**, someone else could
   create it first with their own password; you would then see a password
   prompt for a session you didn't create.
+
+## Command-line API
+
+Scripts use plaintext endpoints and authenticate with the session ID and
+password as HTTP Basic credentials. The password goes in the `Authorization`
+header only: requests that put it in the URL are refused, and requests from web
+pages (with an `Origin` header) are rejected. In a session, **API** shows these
+commands ready to copy.
+
+```sh
+BASE_URL=https://transfer.example.com
+export TRANSFER_SESSION=my-session
+read -rs -p "Session password: " TRANSFER_PASSWORD; echo
+AUTH=(-u "$TRANSFER_SESSION:$TRANSFER_PASSWORD")
+
+# Send text (also accepts -d text=... or a JSON body)
+curl "${AUTH[@]}" -F "text=hello from curl" "$BASE_URL/text"
+
+# Upload a file; the optional `name` field sets the displayed filename
+curl "${AUTH[@]}" -F "file=@./example.pdf" -F "name=release-notes.pdf" "$BASE_URL/file"
+
+# Read the decrypted history
+curl "${AUTH[@]}" "$BASE_URL/sessions/$TRANSFER_SESSION/history"
+
+# Download a file (images open inline unless ?download=1)
+curl "${AUTH[@]}" -OJ "$BASE_URL/attachments/FILE_ID"
+
+# Delete one message and its file, or everything in the session
+curl "${AUTH[@]}" -X DELETE "$BASE_URL/sessions/$TRANSFER_SESSION/messages/MESSAGE_ID"
+curl "${AUTH[@]}" -X DELETE "$BASE_URL/sessions/$TRANSFER_SESSION/history"
+```
+
+Sending text or a file to a session that doesn't exist yet creates it with
+that password (at least 8 characters). Responses:
+
+- `POST /text` returns `{ "success": true, "messageId": 1 }`.
+- `POST /file` returns `success`, `messageId`, `fileId`, and an absolute `url`.
+  The URL requires the same credentials.
+- History returns an array of
+  `{ id, createdAt, sender, data: { type: "text", text } }` or
+  `{ id, createdAt, sender, data: { type: "file", filename, size, mime, fileId, url } }`.
+- Errors return a non-2xx status with `{ "error": "…", "code": "…" }`; for
+  example `401 INCORRECT_PASSWORD`, `404 ROOM_NOT_FOUND`, or
+  `429 TOO_MANY_ATTEMPTS` with a `Retry-After` header.
+
+Messages and files sent this way are encrypted on the server with the same
+format browsers use, so they appear live in every open browser, labeled
+"Command line". Each request derives the session keys from the password
+(about 0.3 s of CPU), so the server runs at most two derivations at once.
+
+## MCP
+
+AI agents connect to the Streamable HTTP endpoint at `/mcp`, with the session
+ID and password configured as an HTTP Basic `Authorization` header. Credentials
+are never tool arguments, so they stay out of the agent's conversation. Each
+MCP configuration works with one session.
+
+```sh
+printf '%s' "$TRANSFER_SESSION:$TRANSFER_PASSWORD" | base64 | tr -d '\n'
+```
+
+```json
+{
+  "mcpServers": {
+    "transfer": {
+      "url": "https://transfer.example.com/mcp",
+      "headers": { "Authorization": "Basic <output of the command above>" }
+    }
+  }
+}
+```
+
+| Tool                  | Purpose                                                       |
+| --------------------- | ------------------------------------------------------------- |
+| `send_text`           | Send a text message (creates the session if it doesn't exist) |
+| `upload_file`         | Upload base64-encoded content up to 10 MiB                    |
+| `get_session_history` | Read the decrypted messages, with file IDs and URLs           |
+| `download_file`       | Download and decrypt a file up to 10 MiB as base64            |
+| `delete_message`      | Delete one message and its file                               |
+| `clear_session`       | Permanently delete everything in the session                  |
+
+Use the command-line API for files larger than 10 MiB.
 
 ## Downloads and previews
 
@@ -193,11 +283,11 @@ Without Docker, use Node.js 22 or newer: `npm ci`, then run
 
 ### Layout
 
-| Path                        | Purpose                                                      |
-| --------------------------- | ------------------------------------------------------------ |
-| `src/crypto/`               | Key derivation, message envelopes, and file chunk encryption |
-| `src/services/`             | Unlocking, upload, download, and the decrypted-session vault |
-| `src/shared/protocol.js`    | Constants shared by browser and server                       |
-| `public/download-worker.js` | Service worker for streamed decrypted downloads              |
-| `server/`                   | Express API, Socket.IO, SQLite storage, and retention        |
-| `scripts/`                  | Browser end-to-end tests and screenshot capture              |
+| Path                        | Purpose                                                                      |
+| --------------------------- | ---------------------------------------------------------------------------- |
+| `src/crypto/`               | Key derivation, message envelopes, and file chunk encryption                 |
+| `src/services/`             | Unlocking, upload, download, and the decrypted-session vault                 |
+| `src/shared/protocol.js`    | Constants shared by browser and server                                       |
+| `public/download-worker.js` | Service worker for streamed decrypted downloads                              |
+| `server/`                   | Express API, command-line API, MCP, Socket.IO, SQLite storage, and retention |
+| `scripts/`                  | Browser end-to-end tests and screenshot capture                              |

@@ -140,7 +140,9 @@ async function respond({ port, file, url, token, filename }) {
               name: "AES-GCM",
               iv: encrypted.subarray(0, IV_BYTES),
               additionalData: encoder.encode(
-                `${CHUNK_LABEL}\n${file.uploadId}\n${index}\n${file.totalChunks}`
+                `${CHUNK_LABEL}\n${file.uploadId}\n${index}\n${
+                  index === file.totalChunks - 1 ? 1 : 0
+                }`
               ),
             },
             key,

@@ -1,3 +1,7 @@
+// Forwards errors from async Express handlers to the error middleware.
+export const asyncRoute = (handler) => (request, response, next) =>
+  Promise.resolve(handler(request, response, next)).catch(next);
+
 export class HttpError extends Error {
   constructor(status, code, message, details) {
     super(message);
@@ -25,7 +29,14 @@ export function errorHandler(error, request, response, next) {
       ? 400
       : 500;
   if (status >= 500) {
-    console.error("request failed", request.method, request.path, error);
+    // Log the stack only: some libraries attach request details (headers,
+    // bodies) to error objects, and those can carry credentials.
+    console.error(
+      "request failed",
+      request.method,
+      request.path,
+      error?.stack || String(error)
+    );
   }
   if (error?.details?.retryAfter) {
     response.set("Retry-After", String(error.details.retryAfter));

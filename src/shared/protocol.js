@@ -16,6 +16,19 @@ export const SOCKET_EVENTS = Object.freeze({
   roomCleared: "room:cleared",
 });
 
+// Session IDs are what people share; they appear in page URLs and, for the
+// password API, as the HTTP Basic username (which cannot contain ":").
+export const MAX_SESSION_ID_LENGTH = 128;
+
+export function isValidSessionId(value) {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= MAX_SESSION_ID_LENGTH &&
+    !/[\s/:]/.test(value)
+  );
+}
+
 // Room IDs are base64url SHA-256 digests (43 characters).
 export const ROOM_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 // Access tokens are 32 random-looking bytes, base64url encoded.

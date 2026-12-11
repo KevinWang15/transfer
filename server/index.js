@@ -8,6 +8,8 @@ import { Server as SocketIOServer } from "socket.io";
 
 import config from "./config.js";
 import "./database.js";
+import createPasswordApi from "./routes/passwordApi.js";
+import { createTransferMcpHandler } from "./services/McpService.js";
 import {
   addTextMessage,
   clearRoom,
@@ -25,13 +27,17 @@ import {
   requireRoom,
 } from "./services/RoomService.js";
 import {
+  assertNoPasswordInQuery,
+  parseBasicCredentials,
+} from "./services/PasswordAccess.js";
+import {
   completeUpload,
   initializeUpload,
   sendBlob,
   startPeriodicUploadCleanup,
   storeChunk,
 } from "./services/UploadService.js";
-import { errorHandler, HttpError } from "./utils/httpError.js";
+import { asyncRoute, errorHandler, HttpError } from "./utils/httpError.js";
 
 const app = express();
 app.disable("x-powered-by");
@@ -46,8 +52,45 @@ const io = new SocketIOServer(httpServer, {
   maxHttpBufferSize: 64 * 1024,
 });
 
-const asyncRoute = (handler) => (request, response, next) =>
-  Promise.resolve(handler(request, response, next)).catch(next);
+// MCP for AI agents. Like the command-line API, it is authorized with the
+// session password as HTTP Basic credentials (see PasswordAccess.js).
+const mcp = createTransferMcpHandler({ getIo: () => io });
+httpServer.on("close", () => void mcp.close());
+app.all("/mcp", (request, response) => {
+  const reject = (status, message) =>
+    response.status(status).json({
+      jsonrpc: "2.0",
+      error: { code: -32000, message },
+      id: null,
+    });
+  if (request.headers.origin) {
+    reject(403, "Browser origins are not allowed");
+    return;
+  }
+  try {
+    assertNoPasswordInQuery(request.query);
+  } catch (error) {
+    reject(error.status, error.message);
+    return;
+  }
+  if (!parseBasicCredentials(request.headers.authorization)) {
+    reject(
+      401,
+      "Configure the session ID and password as HTTP Basic credentials (Authorization: Basic base64(sessionId:password))"
+    );
+    return;
+  }
+  request.auth = {
+    token: "",
+    clientId: "transfer",
+    scopes: [],
+    extra: {
+      clientAddress: request.ip,
+      origin: `${request.protocol}://${request.get("host")}`,
+    },
+  };
+  void mcp.handle(request, response);
+});
 
 const api = express.Router();
 api.use(cors({ maxAge: 600 }));
@@ -194,6 +237,9 @@ api.use((request, response) => {
 api.use(errorHandler);
 
 app.use("/api", api);
+
+// The command-line API (POST /text, POST /file, /sessions/..., /attachments/...).
+app.use(createPasswordApi({ io }), errorHandler);
 
 // The production frontend. The development UI is served by react-scripts.
 const frontendRoot = fileURLToPath(new URL("./frontend", import.meta.url));

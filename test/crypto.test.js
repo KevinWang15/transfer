@@ -177,11 +177,11 @@ test("chunk sizes pad small files to powers of two", () => {
   assert.equal(plaintextChunkLength(max + 1, max, 1), 1);
 });
 
-test("file chunks round-trip and are bound to their file and position", async () => {
+test("file chunks round-trip and are bound to their file, position, and end", async () => {
   const key = await importFileKey(createFileKey());
   const chunkSize = 64 * 1024;
   const size = chunkSize + 1000;
-  const chunk = { uploadId: "u-1", index: 1, totalChunks: 2, chunkSize, size };
+  const chunk = { uploadId: "u-1", index: 1, final: true, chunkSize, size };
   const plaintext = randomBytes(1000);
 
   const encrypted = await encryptChunk(key, plaintext, chunk);
@@ -193,7 +193,9 @@ test("file chunks round-trip and are bound to their file and position", async ()
     decryptChunk(key, encrypted, { ...chunk, uploadId: "u-2" })
   );
   await assert.rejects(
-    decryptChunk(key, encrypted, { ...chunk, totalChunks: 3 })
+    decryptChunk(key, encrypted, { ...chunk, final: false }),
+    undefined,
+    "a last chunk can't pass as a middle one, so truncation is detected"
   );
   const otherKey = await importFileKey(createFileKey());
   await assert.rejects(decryptChunk(otherKey, encrypted, chunk));
@@ -216,6 +218,7 @@ test("a ciphertext stream decrypts across arbitrary network boundaries", async (
       await encryptChunk(key, original.subarray(start, start + chunkSize), {
         ...file,
         index,
+        final: index === file.totalChunks - 1,
       })
     );
   }
