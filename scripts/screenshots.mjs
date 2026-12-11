@@ -47,6 +47,7 @@ try {
   await shot(desktop, "04-empty-session");
 
   const sessionUrl = await desktop.evaluate("location.href");
+  console.log(`session ${sessionUrl}`);
 
   await desktop.type(
     "textarea",
