@@ -37,11 +37,11 @@ can't read what you send.
 2. **Share it.** Send the link or show the QR code to your other device, and
    share the password separately.
 3. **Unlock.** The other device enters the password once. With **Remember on
-   this device** on (the default), it reopens without asking again; **Lock**
-   makes that device forget it.
+   this device** on (the default), it reopens without asking again; **Lock on
+   this device**, in the session's **⋯** menu, makes that device forget it.
 
-To open a session someone gave you, use **Join a session** and paste the link
-or ID. If no session has that ID yet, you can create one with it.
+To open a session someone gave you, use **Join with a link** and paste the
+link or ID. If no session has that ID yet, you can create one with it.
 
 ## Quick start
 
@@ -137,9 +137,9 @@ the session ID itself, so it can appear in web server or proxy logs. The ID is a
   interrupted uploads. It can't open other sessions, but anyone with access to
   that browser profile can open this one, and could use the key to test
   password guesses offline. Turn it off on shared computers. With it off,
-  nothing is kept after the page closes; **Lock** deletes it all.
+  nothing is kept after the page closes; **Lock on this device** deletes it all.
 - **Choosing your own session ID.** Random IDs can't be guessed. If you create
-  a session with a memorable ID through **Join a session**, someone else could
+  a session with a memorable ID through **Join with a link**, someone else could
   create it first with their own password; you would then see a password
   prompt for a session you didn't create. The same applies to any session
   that expires after sitting idle and empty: anyone who knows its ID can
@@ -150,8 +150,8 @@ the session ID itself, so it can appear in web server or proxy logs. The ID is a
 Scripts use plaintext endpoints and authenticate with the session ID and
 password as HTTP Basic credentials. The password goes in the `Authorization`
 header only: requests that put it in the URL are refused, and requests from web
-pages (with an `Origin` header) are rejected. In a session, **API** shows these
-commands ready to copy.
+pages (with an `Origin` header) are rejected. In a session, **Command line and
+MCP** in the **⋯** menu shows these commands ready to copy.
 
 ```sh
 BASE_URL=https://transfer.example.com

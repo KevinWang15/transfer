@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 80" role="img" aria-label="Transfer, end-to-end encrypted">
   <svg x="0" y="8" width="64" height="64" viewBox="0 0 64 64">
-  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="13.25" fill="#0b0b0b" stroke="#d7ff45" stroke-opacity="0.55" stroke-width="1.5"/>
-  <path d="M32 9.5l19 6.5v13.5c0 12.2-8.2 20.6-19 25.5-10.8-4.9-19-13.3-19-25.5V16z" fill="#d7ff45"/>
-  <path d="M22 26.5h19M36.5 22l4.5 4.5-4.5 4.5" fill="none" stroke="#050505" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M42 37.5H23M27.5 33L23 37.5l4.5 4.5" fill="none" stroke="#050505" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
-  <text x="82" y="45" font-family="Inter, ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" font-size="36" font-weight="800" letter-spacing="-1" fill="#f4f4f0">Transfer</text>
+    <rect x="2" y="2" width="60" height="60" rx="14" fill="#0071e3"/>
+    <path d="M32 9.5l19 6.5v13.5c0 12.2-8.2 20.6-19 25.5-10.8-4.9-19-13.3-19-25.5V16z" fill="#ffffff"/>
+    <path d="M22 26.5h19M36.5 22l4.5 4.5-4.5 4.5" fill="none" stroke="#0071e3" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M42 37.5H23M27.5 33L23 37.5l4.5 4.5" fill="none" stroke="#0071e3" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <text x="82" y="45" font-family="Inter, ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" font-size="36" font-weight="650" letter-spacing="-1" fill="#1d1d1f">Transfer</text>
   <g transform="translate(83 55)">
-    <rect x="0" y="3.2" width="7" height="6" rx="1.4" fill="#8de2b5"/>
-    <path d="M1.7 3.6V2.4a1.8 1.8 0 0 1 3.6 0v1.2" fill="none" stroke="#8de2b5" stroke-width="1.3"/>
-    <text x="11" y="9" font-family="Inter, ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.6" fill="#8de2b5">END-TO-END ENCRYPTED</text>
+    <rect x="0" y="3.2" width="7" height="6" rx="1.4" fill="#0066cc"/>
+    <path d="M1.7 3.6V2.4a1.8 1.8 0 0 1 3.6 0v1.2" fill="none" stroke="#0066cc" stroke-width="1.3"/>
+    <text x="11" y="9" font-family="Inter, ui-sans-serif, -apple-system, 'Segoe UI', sans-serif" font-size="11.5" font-weight="600" fill="#0066cc">End-to-end encrypted</text>
   </g>
 </svg>
