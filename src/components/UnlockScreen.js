@@ -1,12 +1,14 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { IonIcon } from "@ionic/react";
 import {
+  addOutline,
   alertCircleOutline,
   arrowBackOutline,
   copyOutline,
   eyeOffOutline,
   eyeOutline,
+  helpCircleOutline,
   informationCircleOutline,
   keyOutline,
   lockClosedOutline,
@@ -14,6 +16,10 @@ import {
   sparklesOutline,
   warningOutline,
 } from "ionicons/icons/index.js";
+
+import { createSessionId } from "../crypto/keys.js";
+import ApiClient from "../apiclient/apiClient.js";
+import { formatDuration } from "../utils/date.js";
 
 import { unlockWithPassword } from "../services/sessionAccess.js";
 import { MIN_PASSWORD_LENGTH } from "../shared/protocol.js";
@@ -321,6 +327,75 @@ export default function UnlockScreen({
             Back to home
           </Link>
         </form>
+      </main>
+    </div>
+  );
+}
+
+// A link to a session that doesn't exist. The server keeps nothing about
+// deleted sessions, so this can't tell a deleted session from a new or
+// mistyped link, and says so.
+export function MissingSessionScreen({ sessionId, onSetUp }) {
+  const navigate = useNavigate();
+  const [emptyFor, setEmptyFor] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    ApiClient.getConfig()
+      .then((config) => {
+        if (!cancelled) {
+          setEmptyFor(formatDuration(config.retention.emptySessionTtl));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div className="unlock-page grid-backdrop">
+      <header className="unlock-header">
+        <Brand />
+      </header>
+      <main className="unlock-main">
+        <div className="unlock-card is-status is-missing" role="alert">
+          <span className="unlock-icon is-muted" aria-hidden="true">
+            <IonIcon icon={helpCircleOutline} />
+          </span>
+          <span className="unlock-eyebrow">Not found</span>
+          <h1>This session doesn’t exist</h1>
+          <SessionChip sessionId={sessionId} />
+          <p className="unlock-description">
+            If someone sent you this link, the session may have been deleted:
+            sessions with no messages are deleted after{" "}
+            {emptyFor || "a few days"} without visits, and nothing about them is
+            kept. Ask the sender for a new link, or start a session here.
+          </p>
+          <button
+            type="button"
+            className="button is-primary unlock-submit"
+            onClick={() =>
+              navigate(`/s/${encodeURIComponent(createSessionId())}`, {
+                state: { newSession: true },
+              })
+            }
+          >
+            <IonIcon icon={addOutline} aria-hidden="true" />
+            Start a new session
+          </button>
+          <button
+            type="button"
+            className="button unlock-secondary"
+            onClick={onSetUp}
+          >
+            <IonIcon icon={keyOutline} aria-hidden="true" />
+            Set a password for this link
+          </button>
+          <Link className="unlock-back" to="/">
+            <IonIcon icon={arrowBackOutline} aria-hidden="true" />
+            Back to home
+          </Link>
+        </div>
       </main>
     </div>
   );

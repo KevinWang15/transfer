@@ -258,6 +258,7 @@ body.session-viewport .feedback-toast-region {
     font-weight: 690;
     letter-spacing: -0.025em;
     line-height: 1.2;
+    text-wrap: balance;
   }
 }
 
@@ -281,6 +282,12 @@ body.session-viewport .feedback-toast-region {
   color: var(--danger-text);
   background: rgba(239, 101, 113, 0.09);
   border-color: rgba(239, 101, 113, 0.16);
+}
+
+.feedback-dialog.tone-warning .feedback-dialog-icon {
+  color: var(--warning);
+  background: rgba(230, 184, 101, 0.08);
+  border-color: rgba(230, 184, 101, 0.24);
 }
 
 .feedback-dialog-description {
@@ -409,16 +416,42 @@ body.session-viewport .feedback-toast-region {
     }
 
     &.primary {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
       color: #050505;
       background: var(--accent);
       border: 1px solid var(--accent);
       box-shadow: 3px 3px 0 var(--accent-shadow);
+      transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
 
-      &:hover {
+      &:hover:not(:disabled) {
         background: var(--accent-bright);
+      }
+
+      // Counting down before it can be pressed.
+      &.is-waiting {
+        color: var(--text-tertiary);
+        background: rgba(255, 255, 255, 0.05);
+        border-color: var(--border-default);
+        box-shadow: none;
+        cursor: not-allowed;
       }
     }
   }
+}
+
+.feedback-dialog-countdown {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 50%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .feedback-dialog.tone-danger .feedback-dialog-actions .primary {

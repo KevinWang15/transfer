@@ -99,7 +99,8 @@ export async function unlockWithPassword(
 
 // Opens a session with a key this browser remembered. Returns null when
 // there is no remembered key, or { reset: true } when it no longer applies
-// and the person has to enter the password.
+// and the person has to enter the password. `restored` says the session had
+// been deleted and was set up again with the same key.
 export async function unlockWithStoredKey(sessionId, { roomId, room }) {
   const record = loadSessionKey(sessionId);
   if (!record) return null;
@@ -141,5 +142,6 @@ export async function unlockWithStoredKey(sessionId, { roomId, room }) {
   return {
     vault: vaultFor(sessionId, roomId, keys),
     remembered: record.remembered,
+    restored: !room.exists,
   };
 }

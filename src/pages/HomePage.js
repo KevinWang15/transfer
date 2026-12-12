@@ -38,7 +38,8 @@ export default function HomePage() {
   const navigate = useNavigate();
   const [recent, setRecent] = useState(() => listRememberedSessions());
 
-  const open = (sessionId) => navigate(`/s/${encodeURIComponent(sessionId)}`);
+  const open = (sessionId, state) =>
+    navigate(`/s/${encodeURIComponent(sessionId)}`, { state });
 
   const joinSession = async () => {
     const result = await showDialog({
@@ -100,7 +101,7 @@ export default function HomePage() {
             <button
               type="button"
               className="button is-primary home-cta"
-              onClick={() => open(createSessionId())}
+              onClick={() => open(createSessionId(), { newSession: true })}
             >
               Create a session
               <IonIcon icon={arrowForwardOutline} aria-hidden="true" />

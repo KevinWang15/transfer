@@ -12,6 +12,7 @@ import {
 import HomePage from "./pages/HomePage.js";
 import SessionPage from "./pages/SessionPage.js";
 import FeedbackHost from "./components/FeedbackHost.js";
+import FirstVisitNotice from "./components/FirstVisitNotice.js";
 import { prepareStreamingDownloads } from "./services/streamingDownloads.js";
 import { BASE_PATH } from "./utils/basePath.js";
 
@@ -56,5 +57,6 @@ root.render(
   <>
     <RouterProvider router={router} />
     <FeedbackHost />
+    <FirstVisitNotice />
   </>
 );

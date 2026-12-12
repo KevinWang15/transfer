@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { dayLabel, isSameDay } from "../src/utils/date.js";
+import { dayLabel, formatDuration, isSameDay } from "../src/utils/date.js";
 import { layoutMessages } from "../src/utils/messageGroups.js";
 
 test("day labels read naturally for recent days and fall back to dates", () => {
@@ -18,6 +18,14 @@ test("day labels read naturally for recent days and fall back to dates", () => {
     isSameDay(new Date(2026, 0, 1, 0), new Date(2026, 0, 1, 23)),
     true
   );
+});
+
+test("durations read in their largest whole unit", () => {
+  assert.equal(formatDuration(86400 * 7), "7 days");
+  assert.equal(formatDuration(86400), "1 day");
+  assert.equal(formatDuration(7200), "2 hours");
+  assert.equal(formatDuration(90), "2 minutes");
+  assert.equal(formatDuration(30), "30 seconds");
 });
 
 test("messages group into runs per device, split by day and by gaps", () => {

@@ -144,16 +144,31 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
   const closeRef = useRef(null);
   const [inputValue, setInputValue] = useState("");
   const [validationError, setValidationError] = useState("");
+  // Seconds until the confirm button can be pressed (options.confirmDelay).
+  const [wait, setWait] = useState(options.confirmDelay || 0);
+  const dismissible = options.dismissible !== false;
   const titleId = `feedback-dialog-title-${dialog.id}`;
   const descriptionId = `feedback-dialog-description-${dialog.id}`;
   const errorId = `feedback-dialog-error-${dialog.id}`;
 
-  const dismiss = useCallback(
-    () => onResolve(dialog.id, { isConfirmed: false, value: null }),
-    [dialog.id, onResolve]
-  );
+  const dismiss = useCallback(() => {
+    if (dismissible) onResolve(dialog.id, { isConfirmed: false, value: null });
+  }, [dialog.id, dismissible, onResolve]);
+
+  useEffect(() => {
+    if (wait <= 0) return undefined;
+    const timer = window.setTimeout(() => setWait((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [wait]);
+
+  // Once the wait is over, the confirm button takes focus.
+  const waited = Boolean(options.confirmDelay) && wait === 0;
+  useEffect(() => {
+    if (waited) confirmRef.current?.focus();
+  }, [waited]);
 
   const confirm = () => {
+    if (wait > 0) return;
     const error = options.validate?.(inputValue);
     if (error) {
       setValidationError(error);
@@ -167,10 +182,14 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
     const element = dialogRef.current;
     const restoreFocus = document.activeElement;
     element.showModal();
-    // Destructive dialogs focus the safe choice first.
+    // Destructive dialogs focus the safe choice first. A dialog whose only
+    // button is still waiting takes focus itself.
     const preferred =
       options.tone === "danger" ? cancelRef.current : confirmRef.current;
-    (inputRef.current || preferred || closeRef.current).focus();
+    const target = [inputRef.current, preferred, closeRef.current].find(
+      (candidate) => candidate && !candidate.disabled
+    );
+    (target || element).focus();
     return () => {
       element.close();
       restoreFocus?.focus?.();
@@ -193,6 +212,13 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
         event.preventDefault();
         dismiss();
       }}
+      // Browsers may close a modal on Escape without a cancelable event
+      // (before any click on the page). One that must be answered reopens.
+      onClose={(event) => {
+        if (!dismissible && event.currentTarget.isConnected) {
+          event.currentTarget.showModal();
+        }
+      }}
       onMouseDown={(event) => {
         // A press on the backdrop lands on the <dialog> element itself.
         if (event.target === event.currentTarget) dismiss();
@@ -207,15 +233,17 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
           confirm();
         }}
       >
-        <button
-          ref={closeRef}
-          type="button"
-          className="feedback-dialog-close"
-          onClick={dismiss}
-          aria-label="Close dialog"
-        >
-          <IonIcon icon={closeOutline} />
-        </button>
+        {dismissible && (
+          <button
+            ref={closeRef}
+            type="button"
+            className="feedback-dialog-close"
+            onClick={dismiss}
+            aria-label="Close dialog"
+          >
+            <IonIcon icon={closeOutline} />
+          </button>
+        )}
 
         <div className="feedback-dialog-heading">
           <span className="feedback-dialog-icon" aria-hidden="true">
@@ -288,8 +316,16 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
               </button>
             )}
             {!options.hideConfirm && (
-              <button ref={confirmRef} type="submit" className="primary">
+              <button
+                ref={confirmRef}
+                type="submit"
+                className={`primary ${wait > 0 ? "is-waiting" : ""}`}
+                disabled={wait > 0}
+              >
                 {options.confirmLabel || "Continue"}
+                {wait > 0 && (
+                  <span className="feedback-dialog-countdown">{wait}</span>
+                )}
               </button>
             )}
           </div>

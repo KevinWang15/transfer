@@ -285,9 +285,15 @@ to 12 MiB are decrypted for inline previews.
 
 ## Retention and storage
 
-Transfer keeps the newest 100 items in each session for up to three days. Idle
-empty sessions are deleted after the same period; a device that remembers the
-session re-creates it with the same password the next time it opens.
+Transfer is for moving files, not storing them. It keeps the newest 100 items
+in each session for up to three days. A session with no messages that nobody
+opens for seven days is deleted, and the server keeps no record of it. A device
+that remembers the session sets it up again with the same password the next
+time it opens, and says so. Anyone else who opens its link sees that the
+session doesn't exist and may have been deleted, and can start a new one.
+
+Each browser's first visit shows these rules in a notice whose **I understand**
+button unlocks after a three-second countdown.
 
 Files are stored as their encrypted chunks (4 MiB each, padded), never merged
 into one file; downloads stream the chunks in order. There are two storage
@@ -347,33 +353,34 @@ The credentials need `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and
 
 ## Configuration
 
-| Variable                          |      Default | Purpose                                                            |
-| --------------------------------- | -----------: | ------------------------------------------------------------------ |
-| `PORT`                            |       `6611` | HTTP server port                                                   |
-| `DATA_DIR`                        |       `data` | Database and file storage directory                                |
-| `BASE_PATH`                       |            — | Path the app is served under; set as a build argument (see above)  |
-| `TRUST_PROXY`                     |      `false` | Proxies to trust for client addresses: hop count (`1`) or list     |
-| `ALLOWED_ORIGINS`                 |            — | Extra origins allowed to call the browser API (comma-separated)    |
-| `MESSAGE_RETENTION_COUNT`         |        `100` | Items kept per session                                             |
-| `MESSAGE_RETENTION_SECONDS`       |     `259200` | Maximum item age, and idle time before an empty session is deleted |
-| `MESSAGE_PRUNE_INTERVAL_SECONDS`  |         `60` | Retention sweep interval                                           |
-| `UPLOAD_CHUNK_SIZE_BYTES`         |    `4194304` | Chunk size for large files                                         |
-| `UPLOAD_MAX_CHUNK_SIZE_BYTES`     |   `16777216` | Largest chunk the server accepts                                   |
-| `UPLOAD_CONCURRENCY`              |          `3` | Parallel chunk uploads per file                                    |
-| `UPLOAD_STALE_TTL_SECONDS`        |     `259200` | Age at which abandoned upload chunks are deleted                   |
-| `UPLOAD_CLEANUP_INTERVAL_SECONDS` |       `3600` | Stale-upload sweep interval                                        |
-| `AUTH_MAX_FAILURES`               |       `1000` | Wrong-password attempts allowed per client and session             |
-| `AUTH_FAILURE_WINDOW_SECONDS`     |         `60` | Window for counting wrong-password attempts                        |
-| `STORAGE_BACKEND`                 |      `local` | `local`, or `s3` for S3 storage                                    |
-| `S3_BUCKET`                       |            — | Bucket for S3 storage (required with `s3`)                         |
-| `S3_PREFIX`                       |            — | Path within the bucket for all objects (required with `s3`)        |
-| `S3_REGION`                       |  `us-east-1` | Bucket region (or `AWS_REGION`)                                    |
-| `S3_ENDPOINT`                     |            — | Endpoint of an S3-compatible service                               |
-| `S3_FORCE_PATH_STYLE`             |      `false` | Use path-style requests (`true` for most S3-compatible services)   |
-| `S3_SYNC_INTERVAL_SECONDS`        |        `900` | How often chunks and the database snapshot are synced to S3        |
-| `S3_MAX_CONCURRENCY`              |          `4` | Concurrent S3 requests                                             |
-| `S3_RECONCILE_INTERVAL_SECONDS`   |      `86400` | How often unreferenced objects under the prefix are swept          |
-| `LOCAL_DISK_LIMIT_BYTES`          | `5368709120` | Local disk budget with S3 storage, including the database          |
+| Variable                          |      Default | Purpose                                                           |
+| --------------------------------- | -----------: | ----------------------------------------------------------------- |
+| `PORT`                            |       `6611` | HTTP server port                                                  |
+| `DATA_DIR`                        |       `data` | Database and file storage directory                               |
+| `BASE_PATH`                       |            — | Path the app is served under; set as a build argument (see above) |
+| `TRUST_PROXY`                     |      `false` | Proxies to trust for client addresses: hop count (`1`) or list    |
+| `ALLOWED_ORIGINS`                 |            — | Extra origins allowed to call the browser API (comma-separated)   |
+| `MESSAGE_RETENTION_COUNT`         |        `100` | Items kept per session                                            |
+| `MESSAGE_RETENTION_SECONDS`       |     `259200` | Maximum item age                                                  |
+| `EMPTY_SESSION_TTL_SECONDS`       |     `604800` | Time without visits before a session with no messages is deleted  |
+| `MESSAGE_PRUNE_INTERVAL_SECONDS`  |         `60` | Retention sweep interval                                          |
+| `UPLOAD_CHUNK_SIZE_BYTES`         |    `4194304` | Chunk size for large files                                        |
+| `UPLOAD_MAX_CHUNK_SIZE_BYTES`     |   `16777216` | Largest chunk the server accepts                                  |
+| `UPLOAD_CONCURRENCY`              |          `3` | Parallel chunk uploads per file                                   |
+| `UPLOAD_STALE_TTL_SECONDS`        |     `259200` | Age at which abandoned upload chunks are deleted                  |
+| `UPLOAD_CLEANUP_INTERVAL_SECONDS` |       `3600` | Stale-upload sweep interval                                       |
+| `AUTH_MAX_FAILURES`               |       `1000` | Wrong-password attempts allowed per client and session            |
+| `AUTH_FAILURE_WINDOW_SECONDS`     |         `60` | Window for counting wrong-password attempts                       |
+| `STORAGE_BACKEND`                 |      `local` | `local`, or `s3` for S3 storage                                   |
+| `S3_BUCKET`                       |            — | Bucket for S3 storage (required with `s3`)                        |
+| `S3_PREFIX`                       |            — | Path within the bucket for all objects (required with `s3`)       |
+| `S3_REGION`                       |  `us-east-1` | Bucket region (or `AWS_REGION`)                                   |
+| `S3_ENDPOINT`                     |            — | Endpoint of an S3-compatible service                              |
+| `S3_FORCE_PATH_STYLE`             |      `false` | Use path-style requests (`true` for most S3-compatible services)  |
+| `S3_SYNC_INTERVAL_SECONDS`        |        `900` | How often chunks and the database snapshot are synced to S3       |
+| `S3_MAX_CONCURRENCY`              |          `4` | Concurrent S3 requests                                            |
+| `S3_RECONCILE_INTERVAL_SECONDS`   |      `86400` | How often unreferenced objects under the prefix are swept         |
+| `LOCAL_DISK_LIMIT_BYTES`          | `5368709120` | Local disk budget with S3 storage, including the database         |
 
 ## Development
 

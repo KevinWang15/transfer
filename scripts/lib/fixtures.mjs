@@ -73,3 +73,23 @@ export function patternBytes(size) {
   }
   return bytes;
 }
+
+// A fresh browser profile first sees the retention notice. Waits out its
+// countdown and accepts it.
+export async function acknowledgeNotice(page) {
+  await page.waitFor(
+    "!!document.querySelector('.feedback-dialog .first-visit-rules')",
+    "first-visit notice",
+    15000
+  );
+  await page.waitFor(
+    "document.querySelector('.feedback-dialog-actions .primary')?.disabled === false",
+    "notice countdown",
+    10000
+  );
+  await page.click(".feedback-dialog-actions .primary");
+  await page.waitFor(
+    "!document.querySelector('.first-visit-rules')",
+    "notice to close"
+  );
+}

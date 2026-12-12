@@ -556,3 +556,47 @@ test("only real guesses count, concurrently, per client behind a proxy", async (
   );
   otherClient.close();
 });
+
+test("empty sessions are deleted after their own idle time, leaving no record", async (t) => {
+  const server = await startServer({
+    EMPTY_SESSION_TTL_SECONDS: "2",
+    MESSAGE_PRUNE_INTERVAL_SECONDS: "1",
+  });
+  t.after(() => server.close());
+  const api = client(server.base);
+  assert.equal((await api("GET", "config")).data.retention.emptySessionTtl, 2);
+
+  const empty = await createSession(api, "idle-empty-session");
+  const used = await createSession(api, "idle-used-session");
+  const envelope = await sealMessage(used.messageKey, used.roomId, {
+    type: "text",
+    text: "kept",
+  });
+  assert.equal(
+    (
+      await api("POST", `rooms/${used.roomId}/messages`, {
+        token: used.token,
+        json: { clientId: "kept-message-1", envelope },
+      })
+    ).status,
+    201
+  );
+
+  const deadline = Date.now() + 15000;
+  while ((await api("GET", `rooms/${empty.roomId}`)).data.exists) {
+    assert.ok(Date.now() < deadline, "the empty session is deleted");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  // Exactly what a session that never existed looks like.
+  assert.deepEqual((await api("GET", `rooms/${empty.roomId}`)).data, {
+    exists: false,
+  });
+  assert.deepEqual(
+    (await api("GET", `rooms/${empty.roomId}/messages`, { token: empty.token }))
+      .data.code,
+    "ROOM_NOT_FOUND"
+  );
+  assert.equal((await api("GET", `rooms/${used.roomId}`)).data.exists, true);
+  // The same ID can be set up again.
+  await createSession(api, "idle-empty-session");
+});

@@ -8,7 +8,11 @@
 import path from "node:path";
 
 import { connectBrowser } from "./lib/cdp.mjs";
-import { addFiles, sampleFilesScript } from "./lib/fixtures.mjs";
+import {
+  acknowledgeNotice,
+  addFiles,
+  sampleFilesScript,
+} from "./lib/fixtures.mjs";
 
 const base = process.env.TRANSFER_BASE_URL || "http://localhost:3000";
 const out = path.resolve(process.env.SCREENSHOT_DIR || "e2e-artifacts/screens");
@@ -26,6 +30,18 @@ const browser = await connectBrowser();
 try {
   const desktop = await browser.newIsolatedPage({ width: 1440, height: 900 });
   await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  await desktop.waitFor(
+    "!!document.querySelector('.feedback-dialog .first-visit-rules')",
+    "first-visit notice"
+  );
+  await shot(desktop, "00-notice-counting-down");
+  await desktop.waitFor(
+    "document.querySelector('.feedback-dialog-actions .primary')?.disabled === false",
+    "notice countdown",
+    10000
+  );
+  await shot(desktop, "00-notice-ready");
+  await acknowledgeNotice(desktop);
   await shot(desktop, "01-home");
 
   await desktop.click(".home-actions .button.is-primary");
@@ -78,6 +94,21 @@ try {
     mobile: true,
     scale: 2,
   });
+  // A link to a session that doesn't exist (new, mistyped, or deleted).
+  await phone.goto(
+    `${base}/s/qq7rt-m2vxk-4hpz8-wn3cd`,
+    "!!document.querySelector('.feedback-dialog .first-visit-rules')"
+  );
+  await phone.waitFor(
+    "document.querySelector('.feedback-dialog-actions .primary')?.disabled === false",
+    "notice countdown",
+    10000
+  );
+  await shot(phone, "00-mobile-notice");
+  await acknowledgeNotice(phone);
+  await phone.waitFor("!!document.querySelector('.unlock-card.is-missing')");
+  await shot(phone, "06-mobile-missing-session");
+
   await phone.goto(
     sessionUrl,
     "!!document.querySelector('.unlock-card.is-join')"

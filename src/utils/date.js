@@ -40,3 +40,20 @@ export function dayLabel(date, now = new Date()) {
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   }).format(date);
 }
+
+// A length of time in its largest whole unit: "3 days", "1 hour", "30 seconds".
+export function formatDuration(seconds) {
+  const units = [
+    ["day", 86400],
+    ["hour", 3600],
+    ["minute", 60],
+  ];
+  for (const [name, size] of units) {
+    if (seconds >= size) {
+      const count = Math.round(seconds / size);
+      return `${count} ${name}${count === 1 ? "" : "s"}`;
+    }
+  }
+  const count = Math.round(seconds);
+  return `${count} second${count === 1 ? "" : "s"}`;
+}

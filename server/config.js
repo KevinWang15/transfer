@@ -92,6 +92,12 @@ export default {
   retention: {
     maxMessages: positiveIntegerFromEnv("MESSAGE_RETENTION_COUNT", 100),
     ttl: positiveIntegerFromEnv("MESSAGE_RETENTION_SECONDS", 86400 * 3),
+    // A session with no messages is deleted once nobody has opened it for
+    // this long. Nothing about it is kept on the server.
+    emptySessionTtl: positiveIntegerFromEnv(
+      "EMPTY_SESSION_TTL_SECONDS",
+      86400 * 7
+    ),
     pruneInterval: positiveIntegerFromEnv("MESSAGE_PRUNE_INTERVAL_SECONDS", 60),
   },
   uploads: {

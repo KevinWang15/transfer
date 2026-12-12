@@ -70,6 +70,12 @@
     background: rgba(230, 184, 101, 0.08);
     border-color: rgba(230, 184, 101, 0.26);
   }
+
+  &.is-muted {
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: var(--border-default);
+  }
 }
 
 .unlock-eyebrow {
@@ -367,6 +373,12 @@
   80% {
     transform: translateX(5px);
   }
+}
+
+.unlock-secondary {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
 }
 
 .unlock-submit {

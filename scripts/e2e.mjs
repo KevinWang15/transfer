@@ -11,7 +11,12 @@ import path from "node:path";
 
 import { deriveSessionKeys, roomIdForSession } from "../src/crypto/keys.js";
 import { connectBrowser, waitFor } from "./lib/cdp.mjs";
-import { addFiles, patternBytes, sampleFilesScript } from "./lib/fixtures.mjs";
+import {
+  acknowledgeNotice,
+  addFiles,
+  patternBytes,
+  sampleFilesScript,
+} from "./lib/fixtures.mjs";
 
 // The browser's view of the app, and the test runner's view of the API.
 const base = process.env.TRANSFER_BASE_URL || "http://localhost:6611";
@@ -22,6 +27,7 @@ const password = "correct-horse-battery-staple";
 const secretText = "E2E-CANARY: the vault code is 4417";
 const largeFile = { name: "dataset.bin", size: 9 * 1024 * 1024 + 12345 };
 const checks = [];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function pass(label) {
   checks.push(label);
@@ -45,6 +51,44 @@ try {
   // Device A creates a session.
   const desktop = await browser.newIsolatedPage({ width: 1440, height: 900 });
   await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+
+  // A first-time visitor reads the retention rules before using the app.
+  await desktop.waitFor(
+    "!!document.querySelector('.feedback-dialog .first-visit-rules')",
+    "first-visit notice"
+  );
+  const noticeShownAt = Date.now();
+  const notice = await desktop.evaluate(
+    "document.querySelector('.feedback-dialog').textContent"
+  );
+  assert.match(notice, /deleted after 3 days/);
+  // The e2e server deletes empty sessions after 30 seconds.
+  assert.match(notice, /Empty sessions are deleted after 30 seconds/);
+  const confirmDisabled =
+    "document.querySelector('.feedback-dialog-actions .primary')?.disabled";
+  assert.equal(await desktop.evaluate(confirmDisabled), true);
+  await desktop.press("Escape");
+  await sleep(300);
+  assert.equal(
+    await desktop.evaluate(
+      "!!document.querySelector('.feedback-dialog[open] .first-visit-rules')"
+    ),
+    true,
+    "Escape doesn't skip the notice"
+  );
+  await desktop.waitFor(`${confirmDisabled} === false`, "countdown", 10000);
+  assert.ok(Date.now() - noticeShownAt >= 2000, "the button counts down");
+  await desktop.click(".feedback-dialog-actions .primary");
+  await desktop.waitFor("!document.querySelector('.first-visit-rules')");
+  await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  await sleep(1500);
+  assert.equal(
+    await desktop.evaluate("!!document.querySelector('.first-visit-rules')"),
+    false,
+    "shown once per browser"
+  );
+  pass("first-time visitors must read the retention notice, once");
+
   await desktop.click(".home-actions .button.is-primary");
   await desktop.waitFor("!!document.querySelector('.unlock-card.is-create')");
   const sessionId = await desktop.evaluate(
@@ -156,6 +200,7 @@ try {
     `${base}/s/${sessionId}`,
     "!!document.querySelector('.unlock-card.is-join')"
   );
+  await acknowledgeNotice(phone);
   await phone.type("input[autocomplete='current-password']", "guess-1234");
   await phone.click(".unlock-submit");
   await phone.waitFor(
@@ -332,6 +377,71 @@ try {
     "banner to clear"
   );
   pass("an interrupted upload resumes after a reload");
+
+  // An empty session nobody visits is deleted (after 30 seconds on the e2e
+  // server), and the server keeps nothing about it.
+  await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  await desktop.click(".home-actions .button.is-primary");
+  await desktop.waitFor("!!document.querySelector('.unlock-card.is-create')");
+  const emptyId = await desktop.evaluate(
+    "document.querySelector('.unlock-session-chip code').textContent"
+  );
+  await desktop.type("input[autocomplete='new-password']", password);
+  await desktop.type("input[id$='-confirm']", password);
+  await desktop.click(".unlock-submit");
+  await desktop.waitFor(
+    "!!document.querySelector('.session-empty-state')",
+    "empty session",
+    30000
+  );
+  await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  const emptyRoom = await roomIdForSession(emptyId);
+  await waitFor(
+    async () => (await api(`rooms/${emptyRoom}`)).body?.exists === false,
+    "empty session to be deleted",
+    90000
+  );
+  assert.deepEqual((await api(`rooms/${emptyRoom}`)).body, { exists: false });
+
+  await phone.goto(
+    `${base}/s/${emptyId}`,
+    "!!document.querySelector('.unlock-card.is-missing')"
+  );
+  const unknownId = `e2e-unused-${crypto.randomUUID().slice(0, 8)}`;
+  await phone.goto(
+    `${base}/s/${unknownId}`,
+    "!!document.querySelector('.unlock-card.is-missing')"
+  );
+  await phone.click(".unlock-secondary");
+  await phone.waitFor("!!document.querySelector('.unlock-card.is-create')");
+  pass("a link to a session that doesn't exist explains it may be deleted");
+
+  await desktop.goto(
+    `${base}/s/${emptyId}`,
+    "!!document.querySelector('.session-empty-state')"
+  );
+  await desktop.waitFor(
+    "[...document.querySelectorAll('.feedback-toast')].some((node) => node.textContent.includes('deleted for sitting empty'))",
+    "restored notice"
+  );
+  assert.equal((await api(`rooms/${emptyRoom}`)).body.exists, true);
+  await phone.goto(
+    `${base}/s/${emptyId}`,
+    "!!document.querySelector('.unlock-card.is-join')"
+  );
+  await phone.type("input[autocomplete='current-password']", password);
+  await phone.click(".unlock-submit");
+  await phone.waitFor(
+    "!!document.querySelector('.session-empty-state')",
+    "restored session",
+    30000
+  );
+  pass("a device that remembers a deleted session restores its password");
+
+  await desktop.goto(
+    `${base}/s/${sessionId}`,
+    "!!document.querySelector('.session-message-list')"
+  );
 
   await desktop.click("button[aria-label='Lock session on this device']");
   await desktop.waitFor(

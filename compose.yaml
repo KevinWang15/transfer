@@ -110,6 +110,9 @@ services:
     init: true
     environment:
       DATA_DIR: /tmp/transfer-data
+      # Deletes empty sessions quickly, for the deleted-session checks.
+      EMPTY_SESSION_TTL_SECONDS: "30"
+      MESSAGE_PRUNE_INTERVAL_SECONDS: "2"
     healthcheck:
       test:
         [

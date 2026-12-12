@@ -183,7 +183,7 @@ export function requireRoom(request, response, next) {
 }
 
 export async function pruneIdleRooms(now = Date.now()) {
-  const cutoff = now - config.retention.ttl * 1000;
+  const cutoff = now - config.retention.emptySessionTtl * 1000;
   const { changes } = await run(
     `delete from rooms
       where last_active_at < ?

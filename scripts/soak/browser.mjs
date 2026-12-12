@@ -13,6 +13,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
 import { connectBrowser, waitFor } from "../lib/cdp.mjs";
+import { acknowledgeNotice } from "../lib/fixtures.mjs";
 import { startFlakyProxy } from "./flakyProxy.mjs";
 
 const target = new URL(
@@ -145,6 +146,7 @@ async function download(label, { dropAt } = {}) {
 try {
   // A new session.
   await page.goto(`${base}/`, "!!document.querySelector('.home-hero')");
+  await acknowledgeNotice(page);
   await page.click(".home-actions .button.is-primary");
   await page.type("input[autocomplete='new-password']", password);
   await page.type("input[id$='-confirm']", password);

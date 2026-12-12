@@ -120,6 +120,7 @@ api.get("/config", (request, response) => {
     retention: {
       maxMessages: config.retention.maxMessages,
       ttl: config.retention.ttl,
+      emptySessionTtl: config.retention.emptySessionTtl,
     },
     uploads: {
       chunkSize: config.uploads.chunkSize,
