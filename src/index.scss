@@ -33,6 +33,8 @@
   --focus-ring: color-mix(in srgb, var(--accent) 75%, transparent);
   --focus-border: var(--accent);
   --focus-glow: color-mix(in srgb, var(--accent) 18%, transparent);
+  // Selected text: a soft accent tint; the text keeps its own color.
+  --selection: rgb(0 113 227 / 0.24);
   --success: #1a7f37;
   --warning: #b25000;
   --danger: #d70015;
@@ -88,6 +90,7 @@
     --border-subtle: rgb(255 255 255 / 0.08);
     --border-strong: rgb(255 255 255 / 0.24);
     --accent-text: #4da3ff;
+    --selection: rgb(77 163 255 / 0.4);
     --success: #30d158;
     --warning: #ff9f0a;
     --danger: #ff453a;
@@ -186,8 +189,7 @@ button {
 }
 
 ::selection {
-  color: var(--on-accent);
-  background: var(--accent);
+  background: var(--selection);
 }
 
 code,
