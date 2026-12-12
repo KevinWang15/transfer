@@ -1,5 +1,4 @@
 import { randomBytes } from "../crypto/encoding.js";
-import { MIN_PASSWORD_LENGTH } from "../shared/protocol.js";
 
 const PASSWORD_ALPHABET =
   "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -25,22 +24,11 @@ export function suggestPassword() {
   return groups.join("-");
 }
 
-export function passwordStrength(password) {
-  const value = String(password);
-  if (!value) return { score: 0, label: "" };
-  if (value.length < MIN_PASSWORD_LENGTH) {
-    return { score: 1, label: `At least ${MIN_PASSWORD_LENGTH} characters` };
-  }
-  const classes = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) =>
-    pattern.test(value)
-  ).length;
-  const unique = new Set(value).size;
-  const points =
-    (value.length >= 12 ? 1 : 0) +
-    (value.length >= 16 ? 1 : 0) +
-    (classes >= 3 ? 1 : 0) +
-    (unique >= 8 ? 0 : -1);
-  if (points >= 2) return { score: 4, label: "Strong" };
-  if (points >= 1) return { score: 3, label: "Good" };
-  return { score: 2, label: "Fair — longer is safer" };
+// The strength estimator, loaded on first use: its word lists are large.
+let estimator;
+export function loadPasswordStrength() {
+  estimator ??= import("./passwordStrength.js").then(
+    (module) => module.passwordStrength
+  );
+  return estimator;
 }

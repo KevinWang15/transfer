@@ -240,26 +240,37 @@
   }
 }
 
+// Bars and "Suggest one" share a row; the rating's message runs below.
 .unlock-strength {
-  display: flex;
-  gap: 10px;
-  align-items: center;
+  display: grid;
   margin-top: 10px;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas:
+    "bars . suggest"
+    "label label label";
+  column-gap: 10px;
+  row-gap: 2px;
+  align-items: center;
   color: var(--text-tertiary);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+
+  > .unlock-strength-bars {
+    grid-area: bars;
+  }
 
   > span:nth-child(2) {
     min-width: 0;
-    flex: 1;
+    grid-area: label;
   }
 
   button {
-    flex: 0 0 auto;
+    grid-area: suggest;
     white-space: nowrap;
     display: inline-flex;
     gap: 5px;
     align-items: center;
-    margin-left: auto;
+    margin-right: -8px;
     padding: 5px 8px;
     color: var(--accent-text);
     background: transparent;
@@ -294,6 +305,9 @@
 
 .unlock-strength[data-score="1"] .unlock-strength-bars span:nth-child(-n + 1) {
   background: var(--danger);
+}
+.unlock-strength[data-score="1"] > span:nth-child(2) {
+  color: var(--danger-text);
 }
 .unlock-strength[data-score="2"] .unlock-strength-bars span:nth-child(-n + 2) {
   background: var(--warning);

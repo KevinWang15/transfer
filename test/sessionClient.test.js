@@ -14,7 +14,8 @@ import {
   loadSessionKey,
   saveSessionKey,
 } from "../src/utils/keyStore.js";
-import { passwordStrength, suggestPassword } from "../src/utils/password.js";
+import { suggestPassword } from "../src/utils/password.js";
+import { passwordStrength } from "../src/utils/passwordStrength.js";
 import { parseSessionReference } from "../src/utils/sessionLinks.js";
 
 function installStorage(t) {
@@ -203,10 +204,30 @@ test("suggested passwords are long, unambiguous, and rated strong", () => {
   }
 });
 
-test("password strength rewards length and variety", () => {
+test("password strength catches common and patterned passwords", () => {
   assert.equal(passwordStrength("").score, 0);
   assert.equal(passwordStrength("short").score, 1);
-  assert.equal(passwordStrength("aaaaaaaa").score, 2);
-  assert.equal(passwordStrength("longpassword").score, 3);
-  assert.equal(passwordStrength("Correct horse battery 9").score, 4);
+  for (const weak of [
+    "12345678",
+    "password1",
+    "qwertyuiop",
+    "aaaaaaaa",
+    "abcd1234",
+    "longpassword",
+  ]) {
+    assert.equal(passwordStrength(weak).score, 1, weak);
+  }
+  assert.match(passwordStrength("12345678").label, /used password/);
+  assert.equal(passwordStrength("Summer2024!").score, 2);
+  assert.ok(
+    passwordStrength("mysession-abc", ["mysession-abc"]).score <= 1,
+    "a password made from the session ID is weak"
+  );
+  for (const strong of [
+    "correct horse battery staple",
+    "orbit-velvet-42-lantern",
+    "hJ7#kq92!xLm",
+  ]) {
+    assert.equal(passwordStrength(strong).score, 4, strong);
+  }
 });

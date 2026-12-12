@@ -23,7 +23,7 @@ import { formatDuration } from "../utils/date.js";
 
 import { unlockWithPassword } from "../services/sessionAccess.js";
 import { MIN_PASSWORD_LENGTH } from "../shared/protocol.js";
-import { passwordStrength, suggestPassword } from "../utils/password.js";
+import { loadPasswordStrength, suggestPassword } from "../utils/password.js";
 import { copyText } from "../utils/clipboard.js";
 import { sessionUrl } from "../utils/sessionLinks.js";
 import { toast } from "../utils/feedback.js";
@@ -118,7 +118,20 @@ export default function UnlockScreen({
   const passwordRef = useRef(null);
   const formId = useId();
   const errorId = `${formId}-error`;
-  const strength = passwordStrength(password);
+  const [rateStrength, setRateStrength] = useState(null);
+  useEffect(() => {
+    if (!creating) return undefined;
+    let cancelled = false;
+    loadPasswordStrength()
+      .then((rate) => !cancelled && setRateStrength(() => rate))
+      .catch((error) => console.warn("password strength unavailable", error));
+    return () => {
+      cancelled = true;
+    };
+  }, [creating]);
+  const strength = rateStrength
+    ? rateStrength(password, [sessionId])
+    : { score: 0, label: "" };
 
   useEffect(() => {
     passwordRef.current?.focus();
