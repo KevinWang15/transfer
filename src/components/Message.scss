@@ -59,7 +59,7 @@
   max-width: 100%;
   padding: 9px 14px 10px;
   background: var(--surface-bubble);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid transparent;
   border-radius: var(--bubble-radius);
   transition: border-color 140ms ease, background 140ms ease, opacity 160ms ease;
 
@@ -71,9 +71,15 @@
     border-bottom-left-radius: var(--bubble-tight);
   }
 
-  .is-own & {
-    background: var(--surface-bubble-own);
-    border-color: var(--border-bubble-own);
+  // Your own text messages: the accent, with white text.
+  .message-text.is-own:not(.delivery-failed) & {
+    --text-primary: var(--on-accent);
+    --accent-text: var(--on-accent);
+    --accent-soft: rgb(255 255 255 / 0.16);
+    --focus-ring: var(--on-accent);
+
+    color: var(--on-accent);
+    background: var(--accent);
   }
 
   .is-own:not(.group-start) & {
@@ -88,9 +94,9 @@
     opacity: 0.62;
   }
 
-  .delivery-failed & {
-    background: rgba(239, 101, 113, 0.07);
-    border-color: rgba(239, 101, 113, 0.42);
+  .message-text.delivery-failed & {
+    background: color-mix(in srgb, var(--danger) 8%, var(--surface-raised));
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   }
 }
 
@@ -115,14 +121,18 @@
     max-height: min(70vh, 720px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    scrollbar-color: rgb(var(--ink) / 0.16) transparent;
     scrollbar-width: thin;
   }
 
   a {
     color: var(--accent-text);
     text-decoration: underline;
-    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    text-decoration-color: color-mix(
+      in srgb,
+      var(--accent-text) 45%,
+      transparent
+    );
     text-underline-offset: 2px;
 
     &:hover {
@@ -186,13 +196,13 @@
 
     &:hover:not(:disabled) {
       color: var(--text-primary);
-      background: rgba(255, 255, 255, 0.07);
+      background: rgb(var(--ink) / 0.07);
     }
   }
 
   .message-delete-action:hover:not(:disabled) {
     color: var(--danger-text);
-    background: rgba(239, 101, 113, 0.1);
+    background: color-mix(in srgb, var(--danger) 10%, transparent);
   }
 
   .message:hover &,
@@ -243,7 +253,7 @@
     margin-left: 4px;
     padding: 3px 8px;
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.05);
+    background: rgb(var(--ink) / 0.05);
     border: 1px solid var(--border-subtle);
     border-radius: 999px;
     font-size: 12px;
@@ -255,7 +265,7 @@
     }
 
     &:hover {
-      background: rgba(255, 255, 255, 0.09);
+      background: rgb(var(--ink) / 0.09);
       border-color: var(--border-default);
     }
   }
@@ -266,6 +276,9 @@
   width: 380px;
   padding: 0;
   overflow: hidden;
+  background: var(--surface-raised);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-soft);
 }
 
 .image-file-preview {
@@ -274,7 +287,7 @@
   width: 100%;
   padding: 0;
   overflow: hidden;
-  background: #070707;
+  background: var(--surface-sunken);
   border: 0;
   border-bottom: 1px solid var(--border-subtle);
   border-radius: 0;
@@ -312,7 +325,7 @@
   background: linear-gradient(
       100deg,
       transparent 30%,
-      rgba(255, 255, 255, 0.035) 50%,
+      rgb(var(--ink) / 0.035) 50%,
       transparent 70%
     )
     0 0 / 220% 100%;
@@ -368,7 +381,7 @@
   transition: background 140ms ease;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: rgb(var(--ink) / 0.03);
   }
 
   &:focus-visible {
@@ -399,11 +412,11 @@
   }
 
   &.kind-video {
-    --kind: #b9a3ff;
+    --kind: var(--kind-video);
   }
 
   &.kind-audio {
-    --kind: #ff9ecb;
+    --kind: var(--kind-audio);
   }
 
   &.kind-archive {
@@ -411,11 +424,11 @@
   }
 
   &.kind-code {
-    --kind: #8de2b5;
+    --kind: var(--kind-code);
   }
 
   &.kind-document {
-    --kind: #8fb8ff;
+    --kind: var(--kind-document);
   }
 
   &.kind-locked {
@@ -453,7 +466,7 @@
   flex: 0 0 auto;
   place-items: center;
   color: var(--text-secondary);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--ink) / 0.05);
   border: 1px solid var(--border-subtle);
   border-radius: 50%;
   transition: color 140ms ease, background 140ms ease, border-color 140ms ease;
@@ -487,7 +500,7 @@
   }
 
   .track {
-    stroke: rgba(255, 255, 255, 0.1);
+    stroke: rgb(var(--ink) / 0.1);
   }
 
   .value {
@@ -503,13 +516,13 @@
   gap: 12px;
   align-items: center;
   padding: 11px 14px 11px 12px;
-  background: rgba(239, 101, 113, 0.04);
+  background: color-mix(in srgb, var(--danger) 4%, transparent);
   border-style: dashed;
-  border-color: rgba(239, 101, 113, 0.3);
+  border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 
   .is-own & {
-    background: rgba(239, 101, 113, 0.04);
-    border-color: rgba(239, 101, 113, 0.3);
+    background: color-mix(in srgb, var(--danger) 4%, transparent);
+    border-color: color-mix(in srgb, var(--danger) 30%, transparent);
   }
 }
 

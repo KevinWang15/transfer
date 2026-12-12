@@ -18,7 +18,7 @@ export async function confirmLargeInMemoryDownload({ filename, size }) {
     title: "This browser has to hold the whole file in memory",
     description: `“${filename}” is ${formatBytes(
       size
-    )}. This browser can’t save a decrypted file while it downloads, so it decrypts all of it in memory first. With a file this large, the download may fail or the tab may close, especially on an iPhone or iPad.`,
+    )}. This browser can’t save a decrypted file while it downloads, so it decrypts all of it in memory first. With a file this large, the download may fail or the tab may close, especially on phones and tablets.`,
     content: (
       <ul className="notice-list">
         <li>

@@ -3,8 +3,8 @@ import { IonIcon } from "@ionic/react";
 import {
   downloadOutline,
   hourglassOutline,
+  informationCircleOutline,
   timeOutline,
-  warningOutline,
 } from "ionicons/icons/index.js";
 
 import ApiClient from "../apiclient/apiClient.js";
@@ -83,8 +83,7 @@ export default function FirstVisitNotice() {
       .then(async ({ retention }) => {
         if (cancelled || acknowledged()) return;
         const result = await showDialog({
-          icon: warningOutline,
-          tone: "warning",
+          icon: informationCircleOutline,
           eyebrow: "Before you start",
           title: "Transfer moves files. It doesn’t store them.",
           description:

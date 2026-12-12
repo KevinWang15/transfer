@@ -9,7 +9,7 @@
   h3 {
     margin: 22px 0 8px;
     font-size: 15px;
-    font-weight: 680;
+    font-weight: 650;
   }
 }
 
@@ -19,7 +19,7 @@
   margin-top: 10px;
   padding: 12px 14px;
   text-align: left;
-  background: #050505;
+  background: var(--surface-input);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
 
@@ -41,14 +41,14 @@
     display: block;
     margin-top: 8px;
     overflow-wrap: anywhere;
-    color: var(--accent-text);
+    color: var(--text-primary);
     font-size: 12px;
     line-height: 1.6;
     white-space: pre-wrap;
   }
 
   &:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: rgb(var(--ink) / 0.03);
     border-color: var(--border-default);
 
     > span {

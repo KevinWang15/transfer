@@ -459,6 +459,7 @@ try {
     "!!document.querySelector('.session-message-list')"
   );
 
+  await desktop.click("button[aria-label='More session options']");
   await desktop.click("button[aria-label='Lock session on this device']");
   await desktop.waitFor(
     "!!document.querySelector('.feedback-dialog .primary')"

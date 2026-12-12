@@ -188,7 +188,7 @@ export default function UnlockScreen({
   };
 
   return (
-    <div className="unlock-page grid-backdrop">
+    <div className="unlock-page">
       <header className="unlock-header">
         <Brand />
       </header>
@@ -353,7 +353,7 @@ export function MissingSessionScreen({ sessionId, onSetUp }) {
   }, []);
 
   return (
-    <div className="unlock-page grid-backdrop">
+    <div className="unlock-page">
       <header className="unlock-header">
         <Brand />
       </header>
@@ -433,7 +433,7 @@ export function SessionStatusScreen({ sessionId, status, error, onRetry }) {
       : null;
 
   return (
-    <div className="unlock-page grid-backdrop">
+    <div className="unlock-page">
       <header className="unlock-header">
         <Brand />
       </header>

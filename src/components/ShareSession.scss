@@ -12,7 +12,7 @@
   padding: 14px;
   background: #fff;
   border-radius: var(--radius-lg);
-  box-shadow: 6px 6px 0 #000, 7px 7px 0 rgba(255, 255, 245, 0.1);
+  box-shadow: var(--shadow-soft);
 
   img {
     display: block;
@@ -41,7 +41,7 @@
   align-items: center;
   margin-top: 20px;
   padding: 6px 6px 6px 13px;
-  background: #050505;
+  background: var(--surface-input);
   border: 1px solid var(--border-default);
   border-radius: var(--radius);
 

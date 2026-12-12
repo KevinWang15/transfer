@@ -1,0 +1,67 @@
+.menu-button {
+  position: relative;
+}
+
+.menu-button-trigger {
+  width: 40px;
+  padding: 0;
+
+  ion-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.menu-button-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  min-width: 230px;
+  padding: 6px;
+  flex-direction: column;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-pop);
+  animation: menu-enter 140ms ease-out;
+
+  button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 9px 10px;
+    color: var(--text-primary);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    font-size: 14px;
+    text-align: left;
+
+    ion-icon {
+      width: 17px;
+      height: 17px;
+      color: var(--text-tertiary);
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: rgb(var(--ink) / 0.05);
+      outline: none;
+    }
+  }
+}
+
+@keyframes menu-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-button-menu {
+    animation: none;
+  }
+}

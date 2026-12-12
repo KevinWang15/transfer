@@ -20,15 +20,26 @@ const only = process.argv.slice(2);
 const password = "orbit-velvet-42-lantern";
 const shots = [];
 
+// SCREENSHOT_SCHEME=dark captures the dark theme, into files named dark-*.
+const scheme = process.env.SCREENSHOT_SCHEME || "light";
+async function isolatedPage(options) {
+  const page = await browser.newIsolatedPage(options);
+  await page.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-color-scheme", value: scheme }],
+  });
+  return page;
+}
+
 async function shot(page, name) {
   if (only.length && !only.some((prefix) => name.startsWith(prefix))) return;
-  shots.push(await page.screenshot(path.join(out, `${name}.png`)));
-  console.log(`saved ${name}.png`);
+  const file = scheme === "light" ? `${name}.png` : `${scheme}-${name}.png`;
+  shots.push(await page.screenshot(path.join(out, file)));
+  console.log(`saved ${file}`);
 }
 
 const browser = await connectBrowser();
 try {
-  const desktop = await browser.newIsolatedPage({ width: 1440, height: 900 });
+  const desktop = await isolatedPage({ width: 1440, height: 900 });
   await desktop.goto(`${base}/`, "!!document.querySelector('.home-hero')");
   await desktop.waitFor(
     "!!document.querySelector('.feedback-dialog .first-visit-rules')",
@@ -88,7 +99,7 @@ try {
   await shot(desktop, "05-session-with-items");
 
   // Another device: a separate browser profile with no stored key.
-  const phone = await browser.newIsolatedPage({
+  const phone = await isolatedPage({
     width: 390,
     height: 844,
     mobile: true,
@@ -201,6 +212,8 @@ try {
   await shot(desktop, "10-share-dialog");
   await desktop.press("Escape");
 
+  await desktop.click("button[aria-label='More session options']");
+  await shot(desktop, "12-session-menu");
   await desktop.click("button[aria-label='Command line and MCP access']");
   await desktop.waitFor("!!document.querySelector('.api-access')");
   await shot(desktop, "12-api-dialog");

@@ -6,7 +6,6 @@
   min-height: 0;
   overflow: hidden;
   flex-direction: column;
-  background-size: 72px 72px;
 }
 
 .session-file-input {
@@ -26,7 +25,7 @@
   z-index: 20;
   flex: 0 0 auto;
   padding: var(--safe-area-top) var(--safe-area-right) 0 var(--safe-area-left);
-  background: rgba(5, 5, 5, 0.82);
+  background: var(--surface-bar);
   border-bottom: 1px solid var(--border-subtle);
   backdrop-filter: blur(14px) saturate(140%);
 }
@@ -80,13 +79,13 @@
     color: var(--success);
 
     > span {
-      background: #45d7b6;
-      box-shadow: 0 0 0 3px rgba(69, 215, 182, 0.15);
+      background: var(--success);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 15%, transparent);
     }
   }
 
   &.offline {
-    color: #e19b9f;
+    color: var(--danger-text);
 
     > span {
       background: var(--danger);
@@ -106,8 +105,9 @@
   margin-top: 3px;
   overflow: hidden;
   font-family: var(--font-mono);
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
   letter-spacing: -0.01em;
 
   button {
@@ -116,7 +116,7 @@
     gap: 8px;
     align-items: center;
     padding: 0;
-    color: var(--text-primary);
+    color: inherit;
     background: transparent;
     border: 0;
     font: inherit;
@@ -168,8 +168,8 @@
   margin: 14px auto 0;
   padding: 11px 12px 11px 14px;
   color: var(--text-secondary);
-  background: rgba(230, 184, 101, 0.07);
-  border: 1px solid rgba(230, 184, 101, 0.24);
+  background: color-mix(in srgb, var(--warning) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warning) 24%, transparent);
   border-radius: var(--radius);
   font-size: 13px;
   line-height: 1.45;
@@ -205,7 +205,7 @@
   overscroll-behavior: contain;
   padding-right: var(--safe-area-right);
   padding-left: var(--safe-area-left);
-  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+  scrollbar-color: rgb(var(--ink) / 0.12) transparent;
   scrollbar-width: thin;
 }
 
@@ -298,20 +298,15 @@
   padding: 44px 32px 36px;
   align-items: center;
   flex-direction: column;
-  background: radial-gradient(
-      120% 80% at 50% 0%,
-      color-mix(in srgb, var(--accent) 7%, transparent),
-      transparent 60%
-    ),
-    rgba(10, 10, 10, 0.8);
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--surface-raised);
+  border: 1.5px dashed var(--border-default);
   border-radius: 18px;
   text-align: center;
 
   h2 {
     margin: 0;
     font-size: clamp(24px, 3.4vw, 30px);
-    font-weight: 700;
+    font-weight: 650;
     letter-spacing: -0.03em;
   }
 
@@ -332,11 +327,8 @@
   margin-bottom: 20px;
   place-items: center;
   color: var(--accent);
-  background: #0e0e0e;
-  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
   border-radius: 16px;
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 4%, transparent),
-    0 16px 40px -12px color-mix(in srgb, var(--accent) 25%, transparent);
 
   ion-icon {
     width: 28px;
@@ -365,7 +357,7 @@
     gap: 10px;
     align-items: flex-start;
     padding: 12px 14px;
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--surface-raised);
     border: 1px solid var(--border-subtle);
     border-radius: 12px;
   }
@@ -399,7 +391,7 @@
   flex: 0 0 auto;
   padding: 12px max(20px, var(--safe-area-right))
     max(12px, var(--safe-area-bottom)) max(20px, var(--safe-area-left));
-  background: rgba(5, 5, 5, 0.96);
+  background: var(--surface-bar);
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -422,7 +414,7 @@
   background: var(--accent);
   border: 0;
   border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-pop);
   font-size: 13px;
   font-weight: 650;
   transform: translateX(-50%);
@@ -443,9 +435,9 @@
   grid-template-columns: 46px minmax(0, 1fr) 46px;
   gap: 8px;
   align-items: end;
-  background: #0e0e0e;
+  background: var(--surface-raised);
   border: 1px solid var(--border-default);
-  border-radius: 14px;
+  border-radius: 26px;
   box-shadow: var(--shadow-soft);
   transition: border-color 140ms ease, box-shadow 140ms ease;
 
@@ -484,7 +476,7 @@
   width: 46px;
   height: 46px;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 50%;
 
   ion-icon {
     width: 21px;
@@ -499,7 +491,7 @@
 
   &:hover {
     color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.08);
+    background: rgb(var(--ink) / 0.08);
   }
 }
 
@@ -516,7 +508,7 @@
 
   &:disabled {
     color: var(--text-faint);
-    background: rgba(255, 255, 255, 0.045);
+    background: rgb(var(--ink) / 0.045);
     border-color: var(--border-subtle);
   }
 }
@@ -550,10 +542,6 @@
     width: 13px;
     height: 13px;
   }
-
-  &:first-child {
-    color: var(--accent-text);
-  }
 }
 
 .composer-hints > .keyboard-hint {
@@ -567,7 +555,7 @@
   padding: 0 5px;
   place-items: center;
   color: var(--text-tertiary);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ink) / 0.04);
   border: 1px solid var(--border-subtle);
   border-radius: 3px;
   box-shadow: none;
@@ -632,7 +620,7 @@
   inset: 14px;
   display: grid;
   place-items: center;
-  background: rgba(3, 3, 3, 0.94);
+  background: var(--surface-overlay);
   border: 2px dashed var(--accent);
   border-radius: var(--radius-lg);
   pointer-events: none;

@@ -8,17 +8,14 @@ export const sampleFilesScript = `(() => {
       canvas.width = 1200;
       canvas.height = 720;
       const context = canvas.getContext('2d');
-      const gradient = context.createLinearGradient(0, 0, 1200, 720);
-      gradient.addColorStop(0, '#2a0f13');
-      gradient.addColorStop(1, '#d42a3c');
-      context.fillStyle = gradient;
+      context.fillStyle = '#e8eef7';
       context.fillRect(0, 0, 1200, 720);
-      context.fillStyle = 'rgba(5, 5, 5, 0.78)';
+      context.fillStyle = '#ffffff';
       context.fillRect(80, 80, 1040, 560);
-      context.fillStyle = '#d42a3c';
+      context.fillStyle = '#0071e3';
       context.font = 'bold 76px sans-serif';
       context.fillText('Launch board', 140, 230);
-      context.fillStyle = '#f4f4f0';
+      context.fillStyle = '#1d1d1f';
       context.font = '38px sans-serif';
       ['Brand assets   ✓', 'Release notes  ✓', 'Launch film    72%'].forEach(
         (line, index) => context.fillText(line, 140, 340 + index * 74)

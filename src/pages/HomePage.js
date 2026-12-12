@@ -3,13 +3,16 @@ import { Link, useNavigate } from "react-router-dom";
 import { IonIcon } from "@ionic/react";
 import {
   arrowForwardOutline,
+  checkmarkCircle,
   closeOutline,
   enterOutline,
   filmOutline,
   flashOutline,
+  imageOutline,
   keyOutline,
+  laptopOutline,
   lockClosedOutline,
-  serverOutline,
+  phonePortraitOutline,
   shieldCheckmarkOutline,
   timeOutline,
 } from "ionicons/icons/index.js";
@@ -72,7 +75,7 @@ export default function HomePage() {
   };
 
   return (
-    <div className="homepage grid-backdrop">
+    <div className="homepage">
       <header className="home-nav">
         <Brand />
         <span className="home-security-pill">
@@ -83,18 +86,15 @@ export default function HomePage() {
 
       <main className="home-main">
         <section className="home-hero">
-          <div className="home-eyebrow">
-            <span className="home-eyebrow-dot" aria-hidden="true" />
-            Password-protected sessions
-          </div>
+          <div className="home-eyebrow">Password-protected sessions</div>
           <h1>
             Move files between devices.
             <span>Only you hold the key.</span>
           </h1>
           <p className="home-lede">
-            Create a session, set a password, and open it on your other devices.
-            Files, images, and notes are encrypted in your browser before
-            upload. The server stores only ciphertext.
+            Send files, photos, and notes from one device to another. Set a
+            password, open the link on your other device, and you’re done.
+            Everything is encrypted before it leaves your browser.
           </p>
 
           <div className="home-actions">
@@ -103,7 +103,7 @@ export default function HomePage() {
               className="button is-primary home-cta"
               onClick={() => open(createSessionId(), { newSession: true })}
             >
-              Create a session
+              Start sending
               <IonIcon icon={arrowForwardOutline} aria-hidden="true" />
             </button>
             <button
@@ -112,7 +112,7 @@ export default function HomePage() {
               onClick={joinSession}
             >
               <IonIcon icon={enterOutline} aria-hidden="true" />
-              Join a session
+              Join with a link
             </button>
           </div>
 
@@ -152,45 +152,44 @@ export default function HomePage() {
         <aside className="home-visual" aria-hidden="true">
           <div className="visual-window">
             <div className="visual-bar">
-              <span className="visual-dots">
-                <span />
-                <span />
-                <span />
+              <span className="visual-devices">
+                <IonIcon icon={phonePortraitOutline} />
+                Phone
+                <IonIcon icon={arrowForwardOutline} className="visual-arrow" />
+                <IonIcon icon={laptopOutline} />
+                Laptop
               </span>
-              <span className="visual-title">7hq2m-x9kfa-p3wde-c8rtn</span>
               <span className="visual-lock">
-                <IonIcon icon={lockClosedOutline} /> Unlocked
+                <IonIcon icon={lockClosedOutline} /> Encrypted
               </span>
             </div>
             <div className="visual-body">
-              <div className="visual-label">What your devices see</div>
+              <span className="visual-sender">From your phone · 10:24</span>
+              <p className="visual-bubble">Here are the photos from Saturday</p>
               <div className="visual-file">
                 <span className="visual-file-icon">
+                  <IonIcon icon={imageOutline} />
+                </span>
+                <span className="visual-file-copy">
+                  <strong>beach-day.jpg</strong>
+                  <span>4.2 MB</span>
+                </span>
+                <IonIcon icon={checkmarkCircle} className="visual-done" />
+              </div>
+              <div className="visual-file">
+                <span className="visual-file-icon is-video">
                   <IonIcon icon={filmOutline} />
                 </span>
                 <span className="visual-file-copy">
-                  <strong>launch-film.mov</strong>
-                  <span>3.4 GB of 4.7 GB · 38 MB/s</span>
+                  <strong>family-video.mp4</strong>
+                  <span>1.7 GB of 2.4 GB</span>
                   <span className="visual-progress">
                     <span />
                   </span>
                 </span>
                 <span className="visual-file-percent">72%</span>
               </div>
-              <div className="visual-note">
-                <span>Safari on iPhone</span>
-                <p>The latest build is ready for review.</p>
-              </div>
-            </div>
-            <div className="visual-server">
-              <div className="visual-label">
-                <IonIcon icon={serverOutline} /> What the server sees
-              </div>
-              <code>
-                AbX9q2Lm4FzQ0e7Kt1VhC8sWnR3yJ6uGdP5oIbE2xMkT…
-                <br />
-                9fHk1Qe0ZrVb7Nw3LcS8mYp2Xt6GaJd4UoKiE5vRnB…
-              </code>
+              <p className="visual-bubble is-own">Got them, thanks!</p>
             </div>
           </div>
         </aside>
@@ -201,7 +200,7 @@ export default function HomePage() {
           <IonIcon icon={shieldCheckmarkOutline} aria-hidden="true" />
           <span>
             <strong>Encrypted in your browser</strong>
-            AES-256-GCM with keys derived from the session password
+            The server stores only scrambled data it can’t read
           </span>
         </div>
         <div>

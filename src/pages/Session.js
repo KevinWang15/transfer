@@ -22,6 +22,7 @@ import {
 import ApiClient, { API_ORIGIN, API_PATH } from "../apiclient/apiClient.js";
 import ApiAccess from "../components/ApiAccess.js";
 import Brand from "../components/Brand.js";
+import MenuButton from "../components/MenuButton.js";
 import Message from "../components/Message.js";
 import ShareSession from "../components/ShareSession.js";
 import UploadProgress from "../components/UploadProgress.js";
@@ -876,7 +877,7 @@ class Session extends React.Component {
     );
 
     return (
-      <div className="session-shell grid-backdrop">
+      <div className="session-shell">
         <div ref={this.filePickerHostRef} aria-hidden="true" />
 
         <header className="session-header">
@@ -921,26 +922,23 @@ class Session extends React.Component {
                 <IonIcon icon={shareSocialOutline} aria-hidden="true" />
                 <span>Share</span>
               </button>
-              <button
-                type="button"
-                className="button is-small"
-                onClick={this.showApiAccess}
-                aria-label="Command line and MCP access"
-                title="Command line and MCP access"
-              >
-                <IonIcon icon={terminalOutline} aria-hidden="true" />
-                <span>API</span>
-              </button>
-              <button
-                type="button"
-                className="button is-small"
-                onClick={this.lockSession}
-                aria-label="Lock session on this device"
-                title="Lock session on this device"
-              >
-                <IonIcon icon={lockClosedOutline} aria-hidden="true" />
-                <span>Lock</span>
-              </button>
+              <MenuButton
+                label="More session options"
+                items={[
+                  {
+                    label: "Command line and MCP",
+                    ariaLabel: "Command line and MCP access",
+                    icon: terminalOutline,
+                    onSelect: this.showApiAccess,
+                  },
+                  {
+                    label: "Lock on this device",
+                    ariaLabel: "Lock session on this device",
+                    icon: lockClosedOutline,
+                    onSelect: this.lockSession,
+                  },
+                ]}
+              />
             </nav>
           </div>
         </header>
@@ -1102,10 +1100,6 @@ class Session extends React.Component {
 
             <div className="composer-details">
               <div className="composer-hints">
-                <span>
-                  <IonIcon icon={lockClosedOutline} aria-hidden="true" />
-                  Encrypted on this device
-                </span>
                 <span className="keyboard-hint">
                   <kbd>{SEND_MODIFIER}</kbd>
                   <kbd>Enter</kbd> to send
