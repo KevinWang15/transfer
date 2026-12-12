@@ -42,7 +42,9 @@ test("session references accept session links and bare IDs", () => {
     "abcde-fghij"
   );
   assert.equal(
-    parseSessionReference("https://tools.example/transfer/s/abcde-fghij"),
+    parseSessionReference(
+      "https://tools.example/secure-file-transfer/s/abcde-fghij"
+    ),
     "abcde-fghij",
     "links from a deployment under a base path"
   );

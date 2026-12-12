@@ -65,16 +65,16 @@ Socket.IO), and allows request bodies of at least the maximum chunk size plus
 a few KiB, and that passes the original `Host` header.
 
 To serve Transfer under a path on a shared hostname, such as
-`https://tools.example.com/transfer/`, build the image with that path. The
+`https://tools.example.com/secure-file-transfer/`, build the image with that path. The
 frontend bakes it in, and the server, Socket.IO, the command-line API and MCP
 all move under it:
 
 ```sh
-docker build --build-arg BASE_PATH=/transfer -t transfer .
+docker build --build-arg BASE_PATH=/secure-file-transfer -t transfer .
 ```
 
-The proxy must forward the path unchanged; `/transfer` redirects to
-`/transfer/`.
+The proxy must forward the path unchanged; `/secure-file-transfer` redirects to
+`/secure-file-transfer/`.
 
 If the proxy sets `X-Forwarded-For`, set `TRUST_PROXY` to the number of proxies
 in front of Transfer (usually `1`) or their addresses, so wrong-password

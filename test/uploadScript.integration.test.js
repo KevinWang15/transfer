@@ -31,7 +31,7 @@ test(
   { skip },
   async (t) => {
     const server = await startServer({
-      BASE_PATH: "/transfer",
+      BASE_PATH: "/secure-file-transfer",
       UPLOAD_CHUNK_SIZE_BYTES: String(CHUNK_SIZE),
     });
     t.after(() => server.close());
@@ -46,7 +46,7 @@ test(
     }
     await fs.writeFile(file, original);
 
-    const base = `${server.base}/transfer`;
+    const base = `${server.base}/secure-file-transfer`;
     const { stdout, stderr } = await run("bash", [script, file], {
       env: {
         PATH: process.env.PATH,

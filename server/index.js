@@ -311,7 +311,7 @@ if (fs.existsSync(frontendRoot)) {
 }
 
 if (basePath) {
-  // "/transfer" becomes "/transfer/", so pages are inside the download
+  // "/secure-file-transfer" becomes "/secure-file-transfer/", so pages are inside the download
   // service worker's scope.
   app.use((request, response, next) => {
     if (request.path !== basePath) return next();

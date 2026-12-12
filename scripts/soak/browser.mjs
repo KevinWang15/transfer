@@ -17,7 +17,7 @@ import { acknowledgeNotice } from "../lib/fixtures.mjs";
 import { startFlakyProxy } from "./flakyProxy.mjs";
 
 const target = new URL(
-  process.env.TRANSFER_BASE_URL || "http://localhost:6611/transfer"
+  process.env.TRANSFER_BASE_URL || "http://localhost:6611/secure-file-transfer"
 );
 const file = process.env.SOAK_FILE;
 const expected = process.env.SOAK_SHA256;

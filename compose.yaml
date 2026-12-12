@@ -106,7 +106,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        BASE_PATH: /transfer
+        BASE_PATH: /secure-file-transfer
     image: transfer-e2e
     init: true
     environment:
@@ -122,7 +122,7 @@ services:
           "-q",
           "-O",
           "/dev/null",
-          "http://127.0.0.1:6611/transfer/api/config",
+          "http://127.0.0.1:6611/secure-file-transfer/api/config",
         ]
       interval: 3s
       timeout: 3s
@@ -148,9 +148,9 @@ services:
     command: ["node", "scripts/e2e.mjs"]
     environment:
       # As seen by the browser, which shares the server's network.
-      TRANSFER_BASE_URL: http://localhost:6611/transfer
+      TRANSFER_BASE_URL: http://localhost:6611/secure-file-transfer
       # Where the test talks to the server and to Chrome DevTools.
-      E2E_API_URL: http://e2e-server:6611/transfer
+      E2E_API_URL: http://e2e-server:6611/secure-file-transfer
       CDP_HOST: e2e-server
       CDP_PORT: "9222"
       E2E_ARTIFACTS: /artifacts

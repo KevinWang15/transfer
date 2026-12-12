@@ -9,7 +9,7 @@ RUN apk add --no-cache libstdc++ \
     && npm cache clean --force
 
 COPY . .
-# The path to serve the app under, such as /transfer; empty for the root.
+# The path to serve the app under, such as /secure-file-transfer; empty for the root.
 ARG BASE_PATH=""
 RUN PUBLIC_URL="$BASE_PATH" npm run build
 

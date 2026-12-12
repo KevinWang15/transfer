@@ -1,7 +1,7 @@
 // Soak test for very large files through the command-line API: a streaming
 // multipart upload of SOAK_FILE, then a download hashed on the fly.
 //
-//   SOAK_FILE=/files/big.bin TRANSFER_BASE_URL=http://localhost:6611/transfer \
+//   SOAK_FILE=/files/big.bin TRANSFER_BASE_URL=http://localhost:6611/secure-file-transfer \
 //     node scripts/soak/api.mjs
 //
 // Optional: SOAK_SHA256 (expected hash; computed if absent), SOAK_SESSION,
@@ -13,7 +13,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
 const base = new URL(
-  process.env.TRANSFER_BASE_URL || "http://localhost:6611/transfer"
+  process.env.TRANSFER_BASE_URL || "http://localhost:6611/secure-file-transfer"
 );
 const basePath = base.pathname.replace(/\/+$/, "");
 const file = process.env.SOAK_FILE;

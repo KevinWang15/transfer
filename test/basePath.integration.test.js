@@ -12,10 +12,10 @@ const basic = (sessionId, password) =>
   `Basic ${Buffer.from(`${sessionId}:${password}`).toString("base64")}`;
 
 test("BASE_PATH serves the app, live updates, MCP and links under a prefix", async (t) => {
-  const server = await startServer({ BASE_PATH: "/transfer/" });
+  const server = await startServer({ BASE_PATH: "/secure-file-transfer/" });
   t.after(() => server.close());
   const root = server.base;
-  const base = `${root}/transfer`;
+  const base = `${root}/secure-file-transfer`;
   const auth = basic("prefixed-session", PASSWORD);
 
   // Only the prefix is served; its bare form redirects into the
@@ -25,12 +25,15 @@ test("BASE_PATH serves the app, live updates, MCP and links under a prefix", asy
   assert.equal((await fetch(`${root}/text`, { method: "POST" })).status, 404);
   const bare = await fetch(`${base}?from=link`, { redirect: "manual" });
   assert.equal(bare.status, 301);
-  assert.equal(bare.headers.get("location"), "/transfer/?from=link");
+  assert.equal(
+    bare.headers.get("location"),
+    "/secure-file-transfer/?from=link"
+  );
 
   // Socket.IO answers on the prefixed path only.
   const handshake = (prefix) =>
     fetch(`${root}${prefix}/socket.io/?EIO=4&transport=polling`);
-  const live = await handshake("/transfer");
+  const live = await handshake("/secure-file-transfer");
   assert.equal(live.status, 200);
   assert.match(await live.text(), /^0\{"sid"/);
   assert.equal((await handshake("")).status, 404);
@@ -81,6 +84,6 @@ test("BASE_PATH serves the app, live updates, MCP and links under a prefix", asy
 test("an invalid BASE_PATH stops the server at startup", async () => {
   await assert.rejects(
     startServer({ BASE_PATH: "transfer app" }),
-    /BASE_PATH must be empty or a path such as \/transfer/
+    /BASE_PATH must be empty or a path such as \/secure-file-transfer/
   );
 });
