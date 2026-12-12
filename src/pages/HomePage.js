@@ -5,6 +5,7 @@ import {
   arrowForwardOutline,
   checkmarkCircle,
   closeOutline,
+  desktopOutline,
   enterOutline,
   filmOutline,
   flashOutline,
@@ -12,7 +13,6 @@ import {
   keyOutline,
   laptopOutline,
   lockClosedOutline,
-  phonePortraitOutline,
   shieldCheckmarkOutline,
   timeOutline,
 } from "ionicons/icons/index.js";
@@ -153,25 +153,25 @@ export default function HomePage() {
           <div className="visual-window">
             <div className="visual-bar">
               <span className="visual-devices">
-                <IonIcon icon={phonePortraitOutline} />
-                Phone
-                <IonIcon icon={arrowForwardOutline} className="visual-arrow" />
                 <IonIcon icon={laptopOutline} />
                 Laptop
+                <IonIcon icon={arrowForwardOutline} className="visual-arrow" />
+                <IonIcon icon={desktopOutline} />
+                Desktop
               </span>
               <span className="visual-lock">
                 <IonIcon icon={lockClosedOutline} /> Encrypted
               </span>
             </div>
             <div className="visual-body">
-              <span className="visual-sender">From your phone · 10:24</span>
-              <p className="visual-bubble">Here are the photos from Saturday</p>
+              <span className="visual-sender">From your laptop · 10:24</span>
+              <p className="visual-bubble">Here are the files for the review</p>
               <div className="visual-file">
                 <span className="visual-file-icon">
                   <IonIcon icon={imageOutline} />
                 </span>
                 <span className="visual-file-copy">
-                  <strong>beach-day.jpg</strong>
+                  <strong>design-mockup.png</strong>
                   <span>4.2 MB</span>
                 </span>
                 <IonIcon icon={checkmarkCircle} className="visual-done" />
@@ -181,7 +181,7 @@ export default function HomePage() {
                   <IonIcon icon={filmOutline} />
                 </span>
                 <span className="visual-file-copy">
-                  <strong>family-video.mp4</strong>
+                  <strong>demo-recording.mp4</strong>
                   <span>1.7 GB of 2.4 GB</span>
                   <span className="visual-progress">
                     <span />

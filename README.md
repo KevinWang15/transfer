@@ -25,10 +25,6 @@ can't read what you send.
 
 ![A Transfer session with text, image, and file messages](./docs/images/transfer-session.png)
 
-<p align="center">
-  <img src="./docs/images/transfer-mobile.png" alt="Transfer session on a mobile viewport" width="390">
-</p>
-
 ## How it works
 
 1. **Create a session.** Transfer picks a random session ID such as

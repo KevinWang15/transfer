@@ -142,7 +142,7 @@ try {
   await shot(phone, "08-mobile-session");
 
   // The headless browser has no emoji font, so the samples avoid emoji.
-  await phone.type("textarea", "Got it on my phone, thanks.");
+  await phone.type("textarea", "Got it, thanks.");
   await phone.press("Enter", { modifiers: 2 });
   await phone.type(
     "textarea",

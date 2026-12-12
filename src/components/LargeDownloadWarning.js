@@ -18,13 +18,13 @@ export async function confirmLargeInMemoryDownload({ filename, size }) {
     title: "This browser has to hold the whole file in memory",
     description: `“${filename}” is ${formatBytes(
       size
-    )}. This browser can’t save a decrypted file while it downloads, so it decrypts all of it in memory first. With a file this large, the download may fail or the tab may close, especially on phones and tablets.`,
+    )}. This browser can’t save a decrypted file while it downloads, so it decrypts all of it in memory first. With a file this large, the download may fail or the tab may close.`,
     content: (
       <ul className="notice-list">
         <li>
           <IonIcon icon={desktopOutline} aria-hidden="true" />
           <span>
-            <strong>Use Chrome, Edge or Firefox on a computer</strong>
+            <strong>Use Chrome, Edge or Firefox</strong>
             In a normal window, not a private one, they decrypt the file as it
             downloads and save it straight to disk, at any size.
           </span>
@@ -33,8 +33,8 @@ export async function confirmLargeInMemoryDownload({ filename, size }) {
           <IonIcon icon={terminalOutline} aria-hidden="true" />
           <span>
             <strong>Or download it from a terminal</strong>
-            The command-line API streams the file to disk. The API button at the
-            top of this session shows the commands.
+            The command-line API streams the file to disk. The session’s ⋯ menu
+            has the commands, under Command line and MCP.
           </span>
         </li>
       </ul>
