@@ -450,9 +450,8 @@
   transition: border-color 140ms ease, box-shadow 140ms ease;
 
   &:focus-within {
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    box-shadow: var(--shadow-soft),
-      0 0 0 4px color-mix(in srgb, var(--accent) 8%, transparent);
+    border-color: var(--focus-border);
+    box-shadow: var(--shadow-soft), 0 0 0 4px var(--focus-glow);
   }
 
   textarea {

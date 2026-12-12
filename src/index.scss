@@ -22,6 +22,10 @@
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
   --accent-shadow: #4d1219;
+  // Focus is neutral: a red ring or border would read as an error.
+  --focus-ring: rgba(255, 255, 245, 0.78);
+  --focus-border: rgba(255, 255, 245, 0.5);
+  --focus-glow: rgba(255, 255, 245, 0.08);
   --success: #5fd6b8;
   --warning: #e6b865;
   --danger: #ef6571;
@@ -118,7 +122,7 @@ button {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

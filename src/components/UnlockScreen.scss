@@ -187,8 +187,8 @@
   transition: border-color 140ms ease, box-shadow 140ms ease;
 
   &:focus-within {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+    border-color: var(--focus-border);
+    box-shadow: 0 0 0 3px var(--focus-glow);
   }
 
   > ion-icon {

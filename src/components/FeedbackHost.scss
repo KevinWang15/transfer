@@ -69,9 +69,9 @@ body.session-viewport .feedback-toast-region {
   width: 34px;
   height: 34px;
   place-items: center;
-  color: var(--accent);
-  background: var(--accent-soft);
-  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--text-secondary);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius);
 
   ion-icon {
@@ -94,7 +94,7 @@ body.session-viewport .feedback-toast-region {
   bottom: 0;
   left: 0;
   height: 2px;
-  background: var(--accent);
+  background: var(--text-tertiary);
   transform-origin: left;
   animation: feedback-toast-timer linear forwards;
 
@@ -328,8 +328,8 @@ body.session-viewport .feedback-toast-region {
     }
 
     &:focus {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+      border-color: var(--focus-border);
+      box-shadow: 0 0 0 3px var(--focus-glow);
     }
 
     &[aria-invalid="true"] {
