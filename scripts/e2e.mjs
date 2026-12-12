@@ -311,6 +311,13 @@ try {
   );
   pass("a file uploaded with the command-line API decrypts in the browser");
 
+  // The helper script the API dialog tells people to download.
+  const script = await fetch(`${apiBase}/cli/upload-resumable.sh`);
+  assert.equal(script.status, 200);
+  assert.doesNotMatch(script.headers.get("content-type") || "", /html/);
+  assert.match(await script.text(), /^#!\/usr\/bin\/env bash\n/);
+  pass("the command-line upload script is served with the app");
+
   // Deletion propagates.
   await desktop.hover(".message-text");
   await desktop.click(".message-text .message-delete-action");

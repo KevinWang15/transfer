@@ -1,4 +1,5 @@
-// Runs scripts/upload-resumable.sh against a test server. Needs bash and curl.
+// Runs public/cli/upload-resumable.sh against a test server. Needs bash and
+// curl.
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
@@ -12,7 +13,7 @@ import { startServer } from "./support/server.js";
 
 const run = promisify(execFile);
 const script = fileURLToPath(
-  new URL("../scripts/upload-resumable.sh", import.meta.url)
+  new URL("../public/cli/upload-resumable.sh", import.meta.url)
 );
 const available = ["bash", "curl"].every(
   (tool) => spawnSync(tool, ["--version"]).status === 0

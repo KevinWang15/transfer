@@ -42,6 +42,7 @@ services:
       - ./package.json:/app/package.json:ro
       - ./server:/app/server
       - ./src:/app/src
+      - ./public:/app/public
       - ./test:/app/test
       - ./scripts:/app/scripts
       - dev-data:/data

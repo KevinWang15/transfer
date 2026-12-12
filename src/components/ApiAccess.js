@@ -1,15 +1,20 @@
 import React from "react";
 import { IonIcon } from "@ionic/react";
-import { copyOutline } from "ionicons/icons/index.js";
+import { copyOutline, downloadOutline } from "ionicons/icons/index.js";
 
 import { API_BASE } from "../apiclient/apiClient.js";
+import { BASE_PATH } from "../utils/basePath.js";
 import { copyText } from "../utils/clipboard.js";
 import { toast } from "../utils/feedback.js";
 import "./ApiAccess.scss";
 
 const shellQuote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
-function Snippet({ label, code }) {
+// Command-line helpers shipped with the app, served from its public files.
+const RESUMABLE_SCRIPT = "upload-resumable.sh";
+const scriptUrl = (name) => `${window.location.origin}${BASE_PATH}/cli/${name}`;
+
+function Snippet({ label, code, download }) {
   const copy = async () => {
     try {
       await copyText(code);
@@ -19,13 +24,21 @@ function Snippet({ label, code }) {
     }
   };
   return (
-    <button type="button" className="api-snippet" onClick={copy}>
-      <span>
-        {label}
-        <IonIcon icon={copyOutline} aria-hidden="true" />
-      </span>
-      <code>{code}</code>
-    </button>
+    <div className="api-snippet-group">
+      <button type="button" className="api-snippet" onClick={copy}>
+        <span>
+          {label}
+          <IonIcon icon={copyOutline} aria-hidden="true" />
+        </span>
+        <code>{code}</code>
+      </button>
+      {download && (
+        <a className="api-snippet-download" href={download.url} download>
+          <IonIcon icon={downloadOutline} aria-hidden="true" />
+          Download {download.name}
+        </a>
+      )}
+    </div>
   );
 }
 
@@ -52,9 +65,11 @@ export default function ApiAccess({ sessionId }) {
       code: `curl ${credentials} -F "file=@./report.pdf" ${base}/file`,
     },
     {
-      label:
-        "Upload a very large file, resumably (scripts/upload-resumable.sh)",
-      code: `TRANSFER_URL=${base} upload-resumable.sh ./disk-image.iso`,
+      label: "Upload a very large file, resuming after interruptions",
+      code: `curl -fsSLO ${scriptUrl(
+        RESUMABLE_SCRIPT
+      )} && chmod +x ${RESUMABLE_SCRIPT}\nTRANSFER_URL=${base} ./${RESUMABLE_SCRIPT} ./disk-image.iso`,
+      download: { name: RESUMABLE_SCRIPT, url: scriptUrl(RESUMABLE_SCRIPT) },
     },
     {
       label: "Read history",

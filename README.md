@@ -179,12 +179,15 @@ curl "${AUTH[@]}" -X DELETE "$BASE_URL/sessions/$TRANSFER_SESSION/history"
 `POST /file` sends a file in one request, which is fine up to a few gigabytes
 on a reliable network. For anything larger, use the resumable upload API, which
 continues from the last whole chunk after a failure.
-[`scripts/upload-resumable.sh`](./scripts/upload-resumable.sh) wraps it and
-retries until the upload is done:
+[`upload-resumable.sh`](./public/cli/upload-resumable.sh) wraps it and retries
+until the upload is done. Every Transfer server serves it at
+`$BASE_URL/cli/upload-resumable.sh`, and the session's **Command line and MCP**
+dialog shows the command with a download link:
 
 ```sh
+curl -fsSLO "$BASE_URL/cli/upload-resumable.sh" && chmod +x upload-resumable.sh
 export TRANSFER_URL="$BASE_URL" TRANSFER_PASSWORD
-scripts/upload-resumable.sh ./disk-image.iso      # prints the upload ID; rerun to resume
+./upload-resumable.sh ./disk-image.iso      # prints the upload ID; rerun to resume
 
 # The underlying API
 curl "${AUTH[@]}" -H "Content-Type: application/json" \

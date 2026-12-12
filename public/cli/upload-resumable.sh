@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Uploads a file of any size to a Transfer session, resuming after network
-# failures until it is done. Needs bash and curl.
+# failures until it is done. Needs bash and curl. The app serves this script
+# at <app URL>/cli/upload-resumable.sh; its API dialog shows the command.
 #
 #   export TRANSFER_URL=https://transfer.example.com
 #   export TRANSFER_SESSION=my-session
 #   read -rs -p "Session password: " TRANSFER_PASSWORD; echo; export TRANSFER_PASSWORD
-#   scripts/upload-resumable.sh ./big-file.iso
+#   ./upload-resumable.sh ./big-file.iso
 #
-# To continue an earlier upload, pass its ID: scripts/upload-resumable.sh FILE ID
+# To continue an earlier upload, pass its ID: ./upload-resumable.sh FILE ID
 set -euo pipefail
 
 file="${1:?usage: upload-resumable.sh FILE [UPLOAD_ID]}"
