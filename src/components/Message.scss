@@ -1,8 +1,8 @@
 // Chat-style message list: runs of messages from one device share a header,
 // this device's messages sit on the right.
 .message {
-  --bubble-radius: 14px;
-  --bubble-tight: 5px;
+  --bubble-radius: 18px;
+  --bubble-tight: 6px;
 
   display: flex;
   margin-top: 3px;
@@ -57,9 +57,9 @@
   position: relative;
   min-width: 0;
   max-width: 100%;
-  padding: 9px 14px 10px;
+  padding: 9px 15px 10px;
   background: var(--surface-bubble);
-  border: 1px solid transparent;
+  border: 1px solid var(--border-bubble);
   border-radius: var(--bubble-radius);
   transition: border-color 140ms ease, background 140ms ease, opacity 160ms ease;
 
@@ -71,15 +71,9 @@
     border-bottom-left-radius: var(--bubble-tight);
   }
 
-  // Your own text messages: the accent, with white text.
   .message-text.is-own:not(.delivery-failed) & {
-    --text-primary: var(--on-accent);
-    --accent-text: var(--on-accent);
-    --accent-soft: rgb(255 255 255 / 0.16);
-    --focus-ring: var(--on-accent);
-
-    color: var(--on-accent);
-    background: var(--accent);
+    background: var(--surface-bubble-own);
+    border-color: var(--border-bubble-own);
   }
 
   .is-own:not(.group-start) & {
