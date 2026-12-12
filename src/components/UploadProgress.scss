@@ -38,8 +38,8 @@
   height: 42px;
   place-items: center;
   color: var(--accent);
-  background: rgba(215, 255, 69, 0.06);
-  border: 1px solid rgba(215, 255, 69, 0.2);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: var(--radius);
 
   &.has-failure {
@@ -96,7 +96,7 @@
   align-items: center;
 
   > strong {
-    color: var(--accent);
+    color: var(--accent-text);
     font-size: 14px;
     font-weight: 680;
     font-variant-numeric: tabular-nums;

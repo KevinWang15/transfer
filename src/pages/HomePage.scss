@@ -311,7 +311,7 @@
   height: 42px;
   place-items: center;
   color: var(--accent);
-  background: rgba(215, 255, 69, 0.08);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
   border-radius: var(--radius);
 
   ion-icon {
@@ -389,7 +389,7 @@
   code {
     display: block;
     overflow: hidden;
-    color: rgba(215, 255, 69, 0.55);
+    color: color-mix(in srgb, var(--accent) 55%, transparent);
     font-size: 12px;
     line-height: 1.7;
     text-overflow: ellipsis;

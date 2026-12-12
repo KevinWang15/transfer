@@ -13,18 +13,18 @@ export function LogoMark() {
         height="58.5"
         rx="13.25"
         fill="#0b0b0b"
-        stroke="#d7ff45"
+        stroke="#d42a3c"
         strokeOpacity="0.55"
         strokeWidth="1.5"
       />
       <path
         d="M32 9.5l19 6.5v13.5c0 12.2-8.2 20.6-19 25.5-10.8-4.9-19-13.3-19-25.5V16z"
-        fill="#d7ff45"
+        fill="#d42a3c"
       />
       <path
         d="M22 26.5h19M36.5 22l4.5 4.5-4.5 4.5M42 37.5H23M27.5 33L23 37.5l4.5 4.5"
         fill="none"
-        stroke="#050505"
+        stroke="#ffffff"
         strokeWidth="4.2"
         strokeLinecap="round"
         strokeLinejoin="round"

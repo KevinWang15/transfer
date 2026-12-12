@@ -120,13 +120,13 @@
   }
 
   a {
-    color: var(--accent);
+    color: var(--accent-text);
     text-decoration: underline;
-    text-decoration-color: rgba(215, 255, 69, 0.4);
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
     text-underline-offset: 2px;
 
     &:hover {
-      color: var(--accent-bright);
+      color: var(--text-primary);
       text-decoration-color: currentColor;
     }
   }
@@ -138,7 +138,7 @@
   align-items: center;
   margin: 6px 0 0 -6px;
   padding: 4px 8px;
-  color: var(--accent);
+  color: var(--accent-text);
   background: transparent;
   border: 0;
   border-radius: 6px;
@@ -464,7 +464,7 @@
   }
 
   .file-row:hover & {
-    color: #050505;
+    color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
   }

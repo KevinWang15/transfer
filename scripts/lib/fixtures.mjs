@@ -9,13 +9,13 @@ export const sampleFilesScript = `(() => {
       canvas.height = 720;
       const context = canvas.getContext('2d');
       const gradient = context.createLinearGradient(0, 0, 1200, 720);
-      gradient.addColorStop(0, '#0f2a1f');
-      gradient.addColorStop(1, '#d7ff45');
+      gradient.addColorStop(0, '#2a0f13');
+      gradient.addColorStop(1, '#d42a3c');
       context.fillStyle = gradient;
       context.fillRect(0, 0, 1200, 720);
       context.fillStyle = 'rgba(5, 5, 5, 0.78)';
       context.fillRect(80, 80, 1040, 560);
-      context.fillStyle = '#d7ff45';
+      context.fillStyle = '#d42a3c';
       context.font = 'bold 76px sans-serif';
       context.fillText('Launch board', 140, 230);
       context.fillStyle = '#f4f4f0';

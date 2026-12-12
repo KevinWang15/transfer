@@ -71,7 +71,7 @@ body.session-viewport .feedback-toast-region {
   place-items: center;
   color: var(--accent);
   background: var(--accent-soft);
-  border: 1px solid rgba(215, 255, 69, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: var(--radius);
 
   ion-icon {
@@ -269,7 +269,7 @@ body.session-viewport .feedback-toast-region {
   place-items: center;
   color: var(--accent);
   background: var(--accent-soft);
-  border: 1px solid rgba(215, 255, 69, 0.2);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
   border-radius: var(--radius);
 
   ion-icon {
@@ -329,7 +329,7 @@ body.session-viewport .feedback-toast-region {
 
     &:focus {
       border-color: var(--accent);
-      box-shadow: 0 0 0 3px rgba(215, 255, 69, 0.12);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
     }
 
     &[aria-invalid="true"] {
@@ -420,14 +420,14 @@ body.session-viewport .feedback-toast-region {
       gap: 10px;
       align-items: center;
       justify-content: center;
-      color: #050505;
+      color: var(--on-accent);
       background: var(--accent);
       border: 1px solid var(--accent);
       box-shadow: 3px 3px 0 var(--accent-shadow);
       transition: background 160ms ease, color 160ms ease, box-shadow 160ms ease;
 
       &:hover:not(:disabled) {
-        background: var(--accent-bright);
+        background: var(--accent-hover);
       }
 
       // Counting down before it can be pressed.

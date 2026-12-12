@@ -188,7 +188,7 @@
 
   &:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(215, 255, 69, 0.12);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
   }
 
   > ion-icon {
@@ -266,7 +266,7 @@
     align-items: center;
     margin-left: auto;
     padding: 5px 8px;
-    color: var(--accent);
+    color: var(--accent-text);
     background: transparent;
     border: 1px solid transparent;
     font-size: 12px;
@@ -307,7 +307,7 @@
   background: var(--accent-mint);
 }
 .unlock-strength[data-score="4"] .unlock-strength-bars span {
-  background: var(--accent);
+  background: var(--success);
 }
 
 .unlock-remember {
