@@ -10,7 +10,6 @@ import {
 import ApiClient from "../apiclient/apiClient.js";
 import { formatDuration } from "../utils/date.js";
 import { showDialog } from "../utils/feedback.js";
-import "./FirstVisitNotice.scss";
 
 export const NOTICE_STORAGE_KEY = "transfer.notice-acknowledged";
 
@@ -43,7 +42,7 @@ function acknowledge() {
 // after a short countdown, so the notice gets read.
 function noticeContent({ ttl, emptySessionTtl }) {
   return (
-    <ul className="first-visit-rules">
+    <ul className="notice-list first-visit-rules">
       <li>
         <IonIcon icon={timeOutline} aria-hidden="true" />
         <span>

@@ -77,11 +77,20 @@ function saveBlob(blob, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
 }
 
+// Above this size, a file that has to be decrypted in memory (no streaming
+// downloads: Safari, iOS, some private windows) needs a confirmation first.
+export const IN_MEMORY_WARNING_BYTES = 1024 ** 3;
+
 // Saves a decrypted file. Large files stream through a service worker when
-// the browser supports it, so they never have to fit in memory. Resolves to
-// "cancelled" when the person cancels a streamed download.
-export async function downloadFile(vault, message, { onProgress } = {}) {
-  const { file, filename } = message.data;
+// the browser supports it, so they never have to fit in memory. Otherwise
+// the whole file is decrypted in memory; for large files `confirmInMemory`
+// is asked first. Resolves to "cancelled" when the person cancels.
+export async function downloadFile(
+  vault,
+  message,
+  { onProgress, confirmInMemory } = {}
+) {
+  const { file, filename, size } = message.data;
   if (await streamingDownloadsAvailable()) {
     try {
       return await streamDownload({
@@ -94,6 +103,13 @@ export async function downloadFile(vault, message, { onProgress } = {}) {
     } catch (error) {
       if (error.code !== "STREAM_UNAVAILABLE") throw error;
     }
+  }
+  if (
+    size > IN_MEMORY_WARNING_BYTES &&
+    confirmInMemory &&
+    !(await confirmInMemory(size))
+  ) {
+    return "cancelled";
   }
   saveBlob(await decryptToBlob(vault, message, { onProgress }), filename);
   return "done";

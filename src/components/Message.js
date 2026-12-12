@@ -27,6 +27,7 @@ import {
   trashOutline,
 } from "ionicons/icons/index.js";
 
+import { confirmLargeInMemoryDownload } from "./LargeDownloadWarning.js";
 import { downloadFile } from "../services/downloader.js";
 import { decryptedPreviewUrl } from "../services/previewCache.js";
 import { copyText } from "../utils/clipboard.js";
@@ -389,6 +390,15 @@ function FileMessage({
     try {
       const result = await downloadFile(vault, message, {
         onProgress: (value) => setProgress(value),
+        confirmInMemory: async () => {
+          setProgress(null);
+          const confirmed = await confirmLargeInMemoryDownload({
+            filename,
+            size,
+          });
+          if (confirmed) setProgress(0);
+          return confirmed;
+        },
       });
       if (result !== "cancelled") {
         toast(`Saved “${filename}”.`, { tone: "success" });
