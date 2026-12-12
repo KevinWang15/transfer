@@ -282,7 +282,7 @@
   color: var(--text-primary);
   background: var(--surface-bubble);
   border: 1px solid var(--border-bubble);
-  border-radius: 18px;
+  border-radius: 16px;
   font-size: 14px;
 
   &.is-own {
@@ -302,7 +302,7 @@
   align-items: center;
   background: var(--surface-raised);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 16px;
   box-shadow: var(--shadow-soft);
 }
 

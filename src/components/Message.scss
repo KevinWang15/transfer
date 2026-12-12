@@ -1,8 +1,8 @@
 // Chat-style message list: runs of messages from one device share a header,
 // this device's messages sit on the right.
 .message {
-  --bubble-radius: 18px;
-  --bubble-tight: 6px;
+  // One radius for every bubble and card; runs are shown by spacing.
+  --bubble-radius: 16px;
 
   display: flex;
   margin-top: 3px;
@@ -63,25 +63,9 @@
   border-radius: var(--bubble-radius);
   transition: border-color 140ms ease, background 140ms ease, opacity 160ms ease;
 
-  .is-other:not(.group-start) & {
-    border-top-left-radius: var(--bubble-tight);
-  }
-
-  .is-other:not(.group-end) & {
-    border-bottom-left-radius: var(--bubble-tight);
-  }
-
   .message-text.is-own:not(.delivery-failed) & {
     background: var(--surface-bubble-own);
     border-color: var(--border-bubble-own);
-  }
-
-  .is-own:not(.group-start) & {
-    border-top-right-radius: var(--bubble-tight);
-  }
-
-  .is-own:not(.group-end) & {
-    border-bottom-right-radius: var(--bubble-tight);
   }
 
   .delivery-sending & {
