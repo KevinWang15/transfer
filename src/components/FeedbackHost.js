@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { IonIcon } from "@ionic/react";
 import {
   alertCircleOutline,
@@ -46,30 +47,54 @@ export default function FeedbackHost() {
     });
   }, []);
 
-  const toastRegion = (
-    <div
-      className="feedback-toast-region"
-      aria-label="Notifications"
-      aria-live="polite"
-    >
-      {toasts.map((toast) => (
-        <FeedbackToast toast={toast} key={toast.id} onDismiss={dismissToast} />
-      ))}
-    </div>
-  );
+  // Dialogs and toasts are separate layers in fixed places, outside the
+  // page: opening a dialog never moves, and so never re-creates, a toast.
+  // While a dialog is open the page is inert, but the toasts stay usable.
+  const [host] = useState(() => document.createElement("div"));
+  useEffect(() => {
+    host.className = "feedback-host";
+    document.body.append(host);
+    return () => host.remove();
+  }, [host]);
 
-  // A modal <dialog> makes the rest of the page inert, so toasts render
-  // inside the open dialog to stay visible and interactive.
-  return dialogs[0] ? (
-    <FeedbackDialog
-      dialog={dialogs[0]}
-      key={dialogs[0].id}
-      onResolve={resolveDialog}
-      toastRegion={toastRegion}
-    />
-  ) : (
-    toastRegion
+  return createPortal(
+    <>
+      {dialogs[0] && (
+        <FeedbackDialog
+          dialog={dialogs[0]}
+          key={dialogs[0].id}
+          host={host}
+          onResolve={resolveDialog}
+        />
+      )}
+      <div
+        className="feedback-toast-region"
+        aria-label="Notifications"
+        aria-live="polite"
+      >
+        {toasts.map((toast) => (
+          <FeedbackToast
+            toast={toast}
+            key={toast.id}
+            onDismiss={dismissToast}
+          />
+        ))}
+      </div>
+    </>,
+    host
   );
+}
+
+// Makes everything on the page except the feedback layers inert: it can't
+// be clicked, focused or read by assistive technology. Returns the undo.
+function makePageInert(host) {
+  const made = [...document.body.children].filter(
+    (element) => element !== host && !element.inert
+  );
+  for (const element of made) element.inert = true;
+  return () => {
+    for (const element of made) element.inert = false;
+  };
 }
 
 function FeedbackToast({ toast, onDismiss }) {
@@ -135,7 +160,7 @@ function FeedbackToast({ toast, onDismiss }) {
   );
 }
 
-function FeedbackDialog({ dialog, onResolve, toastRegion }) {
+function FeedbackDialog({ dialog, host, onResolve }) {
   const { options } = dialog;
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
@@ -181,7 +206,7 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
   useEffect(() => {
     const element = dialogRef.current;
     const restoreFocus = document.activeElement;
-    element.showModal();
+    const restorePage = makePageInert(host);
     // Destructive dialogs focus the safe choice first. A dialog whose only
     // button is still waiting takes focus itself.
     const preferred =
@@ -191,146 +216,155 @@ function FeedbackDialog({ dialog, onResolve, toastRegion }) {
     );
     (target || element).focus();
     return () => {
-      element.close();
+      restorePage();
       restoreFocus?.focus?.();
     };
-  }, [options.tone]);
+  }, [host, options.tone]);
+
+  // Escape dismisses, wherever focus is.
+  useEffect(() => {
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dismiss]);
 
   const tone = options.tone || "neutral";
   const icon = options.icon || toneIcons[tone] || toneIcons.neutral;
   const hasFooter = !options.hideConfirm || options.showCancel;
 
   return (
-    <dialog
-      ref={dialogRef}
-      className={`feedback-dialog tone-${tone} size-${
-        options.size || "default"
-      }`}
-      aria-labelledby={titleId}
-      aria-describedby={options.description ? descriptionId : undefined}
-      onCancel={(event) => {
-        event.preventDefault();
-        dismiss();
-      }}
-      // Browsers may close a modal on Escape without a cancelable event
-      // (before any click on the page). One that must be answered reopens.
-      onClose={(event) => {
-        if (!dismissible && event.currentTarget.isConnected) {
-          event.currentTarget.showModal();
-        }
-      }}
-      onMouseDown={(event) => {
-        // A press on the backdrop lands on the <dialog> element itself.
-        if (event.target === event.currentTarget) dismiss();
-      }}
-    >
-      {toastRegion}
-      <form
-        method="dialog"
-        className="feedback-dialog-surface"
-        onSubmit={(event) => {
-          event.preventDefault();
-          confirm();
-        }}
+    <div className={`feedback-dialog-layer size-${options.size || "default"}`}>
+      <div
+        className="feedback-dialog-backdrop"
+        aria-hidden="true"
+        onMouseDown={dismiss}
+      />
+      <dialog
+        ref={dialogRef}
+        open
+        aria-modal="true"
+        tabIndex={-1}
+        className={`feedback-dialog tone-${tone} size-${
+          options.size || "default"
+        }`}
+        aria-labelledby={titleId}
+        aria-describedby={options.description ? descriptionId : undefined}
       >
-        {dismissible && (
-          <button
-            ref={closeRef}
-            type="button"
-            className="feedback-dialog-close"
-            onClick={dismiss}
-            aria-label="Close dialog"
-          >
-            <IonIcon icon={closeOutline} />
-          </button>
-        )}
+        <form
+          method="dialog"
+          className="feedback-dialog-surface"
+          onSubmit={(event) => {
+            event.preventDefault();
+            confirm();
+          }}
+        >
+          {dismissible && (
+            <button
+              ref={closeRef}
+              type="button"
+              className="feedback-dialog-close"
+              onClick={dismiss}
+              aria-label="Close dialog"
+            >
+              <IonIcon icon={closeOutline} />
+            </button>
+          )}
 
-        <div className="feedback-dialog-heading">
-          <span className="feedback-dialog-icon" aria-hidden="true">
-            <IonIcon icon={icon} />
-          </span>
-          <div>
-            {options.eyebrow && <span>{options.eyebrow}</span>}
-            <h2 id={titleId}>{options.title}</h2>
+          <div className="feedback-dialog-heading">
+            <span className="feedback-dialog-icon" aria-hidden="true">
+              <IonIcon icon={icon} />
+            </span>
+            <div>
+              {options.eyebrow && <span>{options.eyebrow}</span>}
+              <h2 id={titleId}>{options.title}</h2>
+            </div>
           </div>
-        </div>
 
-        {options.description && (
-          <p id={descriptionId} className="feedback-dialog-description">
-            {options.description}
-          </p>
-        )}
+          {options.description && (
+            <p id={descriptionId} className="feedback-dialog-description">
+              {options.description}
+            </p>
+          )}
 
-        {options.image && (
-          <div
-            className={`feedback-dialog-image ${
-              options.image.variant || "preview"
-            }`}
-          >
-            <img src={options.image.src} alt={options.image.alt || ""} />
-          </div>
-        )}
+          {options.image && (
+            <div
+              className={`feedback-dialog-image ${
+                options.image.variant || "preview"
+              }`}
+            >
+              <img src={options.image.src} alt={options.image.alt || ""} />
+            </div>
+          )}
 
-        {options.input && (
-          <label className="feedback-dialog-field">
-            <span>{options.input.label}</span>
-            <input
-              ref={inputRef}
-              type="text"
-              value={inputValue}
-              placeholder={options.input.placeholder}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              maxLength={options.input.maxLength}
-              aria-invalid={Boolean(validationError)}
-              aria-describedby={validationError ? errorId : undefined}
-              onChange={(event) => {
-                setInputValue(event.target.value);
-                setValidationError("");
-              }}
-            />
-            {validationError && (
-              <span id={errorId} className="feedback-dialog-error" role="alert">
-                <IonIcon icon={alertCircleOutline} />
-                {validationError}
-              </span>
-            )}
-          </label>
-        )}
+          {options.input && (
+            <label className="feedback-dialog-field">
+              <span>{options.input.label}</span>
+              <input
+                ref={inputRef}
+                type="text"
+                value={inputValue}
+                placeholder={options.input.placeholder}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                maxLength={options.input.maxLength}
+                aria-invalid={Boolean(validationError)}
+                aria-describedby={validationError ? errorId : undefined}
+                onChange={(event) => {
+                  setInputValue(event.target.value);
+                  setValidationError("");
+                }}
+              />
+              {validationError && (
+                <span
+                  id={errorId}
+                  className="feedback-dialog-error"
+                  role="alert"
+                >
+                  <IonIcon icon={alertCircleOutline} />
+                  {validationError}
+                </span>
+              )}
+            </label>
+          )}
 
-        {options.content && (
-          <div className="feedback-dialog-content">{options.content}</div>
-        )}
+          {options.content && (
+            <div className="feedback-dialog-content">{options.content}</div>
+          )}
 
-        {hasFooter && (
-          <div className="feedback-dialog-actions">
-            {options.showCancel && (
-              <button
-                ref={cancelRef}
-                type="button"
-                className="secondary"
-                onClick={dismiss}
-              >
-                {options.cancelLabel || "Cancel"}
-              </button>
-            )}
-            {!options.hideConfirm && (
-              <button
-                ref={confirmRef}
-                type="submit"
-                className={`primary ${wait > 0 ? "is-waiting" : ""}`}
-                disabled={wait > 0}
-              >
-                {options.confirmLabel || "Continue"}
-                {wait > 0 && (
-                  <span className="feedback-dialog-countdown">{wait}</span>
-                )}
-              </button>
-            )}
-          </div>
-        )}
-      </form>
-    </dialog>
+          {hasFooter && (
+            <div className="feedback-dialog-actions">
+              {options.showCancel && (
+                <button
+                  ref={cancelRef}
+                  type="button"
+                  className="secondary"
+                  onClick={dismiss}
+                >
+                  {options.cancelLabel || "Cancel"}
+                </button>
+              )}
+              {!options.hideConfirm && (
+                <button
+                  ref={confirmRef}
+                  type="submit"
+                  className={`primary ${wait > 0 ? "is-waiting" : ""}`}
+                  disabled={wait > 0}
+                >
+                  {options.confirmLabel || "Continue"}
+                  {wait > 0 && (
+                    <span className="feedback-dialog-countdown">{wait}</span>
+                  )}
+                </button>
+              )}
+            </div>
+          )}
+        </form>
+      </dialog>
+    </div>
   );
 }

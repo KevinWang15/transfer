@@ -151,10 +151,31 @@ body.session-viewport .feedback-toast-region {
   }
 }
 
-// Dialogs
+// Dialogs. The layer sits above the page (which is inert while it's open)
+// and below the toasts.
+
+.feedback-dialog-layer {
+  position: fixed;
+  z-index: 4000;
+  inset: 0;
+  display: grid;
+  padding: max(16px, var(--safe-area-top)) 16px
+    max(16px, var(--safe-area-bottom));
+  overflow-y: auto;
+  place-items: center;
+}
+
+.feedback-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  animation: feedback-fade-in 180ms ease;
+}
 
 .feedback-dialog {
+  position: relative;
   width: min(520px, calc(100vw - 32px));
+  margin: 0;
   max-width: none;
   max-height: none;
   overflow: visible;
@@ -183,11 +204,6 @@ body.session-viewport .feedback-toast-region {
         100dvh - 32px - var(--safe-area-top) - var(--safe-area-bottom)
       );
     }
-  }
-
-  &::backdrop {
-    background: var(--backdrop);
-    animation: feedback-fade-in 180ms ease;
   }
 }
 
@@ -488,14 +504,19 @@ body.session-viewport .feedback-toast-region {
     bottom: calc(104px + var(--safe-area-bottom));
   }
 
-  // Bottom sheet on phones.
+  // Bottom sheet on small screens.
+  .feedback-dialog-layer {
+    padding: max(10px, var(--safe-area-top)) 10px
+      max(10px, var(--safe-area-bottom));
+    place-items: end center;
+  }
+
   .feedback-dialog,
   .feedback-dialog.size-wide,
   .feedback-dialog.size-compact,
   .feedback-dialog.size-media {
     width: calc(100vw - 20px);
     min-width: 0;
-    margin: auto 10px max(10px, var(--safe-area-bottom));
   }
 
   .feedback-dialog-surface {
@@ -534,7 +555,7 @@ body.session-viewport .feedback-toast-region {
   .feedback-toast,
   .feedback-toast-timer,
   .feedback-dialog-surface,
-  .feedback-dialog::backdrop {
+  .feedback-dialog-backdrop {
     animation: none;
   }
 }
