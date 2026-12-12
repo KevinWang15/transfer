@@ -149,7 +149,7 @@ try {
     [
       "Build finished. Checksums:",
       "",
-      "transfer-2.0.0.dmg   9f2c 41aa 07be 1d3e",
+      "transfer-2.0.0.tar.gz   9f2c 41aa 07be 1d3e",
       "transfer-2.0.0.zip   b81e 6c09 d4f2 a77c",
       "",
       "Notes: https://example.com/releases/2.0",
