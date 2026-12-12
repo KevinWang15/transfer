@@ -39,7 +39,7 @@
   ion-icon {
     width: 15px;
     height: 15px;
-    color: var(--accent-mint);
+    color: var(--accent-text);
   }
 }
 
@@ -65,7 +65,7 @@
   gap: 10px;
   align-items: center;
   margin-bottom: 22px;
-  color: var(--accent-mint);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -75,9 +75,9 @@
 .home-eyebrow-dot {
   width: 8px;
   height: 8px;
-  background: var(--accent-mint);
+  background: var(--accent-text);
   border-radius: 2px;
-  box-shadow: 0 0 0 4px rgba(141, 226, 181, 0.12);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 
 .home-hero h1 {
@@ -129,7 +129,7 @@
   ion-icon {
     width: 16px;
     height: 16px;
-    color: var(--accent-mint);
+    color: var(--accent-text);
   }
 }
 
@@ -268,7 +268,7 @@
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  color: var(--accent-mint);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 650;
 }

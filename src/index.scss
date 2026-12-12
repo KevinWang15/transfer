@@ -22,7 +22,6 @@
   --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
   --accent-shadow: #4d1219;
-  --accent-mint: #8de2b5;
   --success: #5fd6b8;
   --warning: #e6b865;
   --danger: #ef6571;
@@ -279,7 +278,7 @@ kbd {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  color: var(--accent-mint);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 650;
 

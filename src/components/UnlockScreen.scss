@@ -79,7 +79,7 @@
 }
 
 .unlock-eyebrow {
-  color: var(--accent-mint);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.09em;
@@ -304,7 +304,7 @@
   background: var(--warning);
 }
 .unlock-strength[data-score="3"] .unlock-strength-bars span:nth-child(-n + 3) {
-  background: var(--accent-mint);
+  background: var(--success);
 }
 .unlock-strength[data-score="4"] .unlock-strength-bars span {
   background: var(--success);
