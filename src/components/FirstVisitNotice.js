@@ -41,7 +41,7 @@ function acknowledge() {
 // Tells a browser's first visitor that Transfer moves files and doesn't
 // keep them, with the server's actual retention rules. The button unlocks
 // after a short countdown, so the notice gets read.
-function noticeContent({ ttl, maxMessages, emptySessionTtl }) {
+function noticeContent({ ttl, emptySessionTtl }) {
   return (
     <ul className="first-visit-rules">
       <li>
@@ -50,8 +50,7 @@ function noticeContent({ ttl, maxMessages, emptySessionTtl }) {
           <strong>
             Messages and files are deleted after {formatDuration(ttl)}
           </strong>
-          They’re deleted automatically, counted from when they were sent. A
-          session keeps only its latest {maxMessages} items.
+          They’re deleted automatically, counted from when they were sent.
         </span>
       </li>
       <li>

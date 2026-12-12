@@ -48,6 +48,7 @@ import {
   summarizeUploadQueue,
   UPLOAD_PHASES,
 } from "../utils/uploadQueue.js";
+import { formatDuration } from "../utils/date.js";
 import { formatBytes } from "../utils/uploadProgress.js";
 import { installSessionViewport } from "../utils/viewport.js";
 import "./Session.scss";
@@ -860,8 +861,8 @@ class Session extends React.Component {
       serverConfig,
       uploads,
     } = this.state;
-    const retentionDays = serverConfig
-      ? Math.round((serverConfig.retention.ttl / 86400) * 10) / 10
+    const retention = serverConfig
+      ? formatDuration(serverConfig.retention.ttl)
       : null;
     const sendingCount = messages.filter(
       (message) => message.deliveryStatus === DELIVERY_STATUS.sending
@@ -1032,14 +1033,11 @@ class Session extends React.Component {
                       The link alone isn’t enough
                     </span>
                   </li>
-                  {retentionDays !== null && (
+                  {retention && (
                     <li>
                       <IonIcon icon={timeOutline} aria-hidden="true" />
                       <span>
-                        <strong>
-                          Gone after {retentionDays}{" "}
-                          {retentionDays === 1 ? "day" : "days"}
-                        </strong>
+                        <strong>Gone after {retention}</strong>
                         Or delete items any time
                       </span>
                     </li>
@@ -1133,10 +1131,7 @@ class Session extends React.Component {
 
               {serverConfig && (
                 <div className="retention-summary">
-                  <span>
-                    Keeps the latest {serverConfig.retention.maxMessages} items
-                    for {retentionDays} {retentionDays === 1 ? "day" : "days"}
-                  </span>
+                  <span>Items are deleted after {retention}</span>
                   <button
                     type="button"
                     onClick={() => this.clearSession()}

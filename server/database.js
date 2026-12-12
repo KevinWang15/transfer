@@ -77,6 +77,10 @@ async function createTables() {
   await run(
     "create index if not exists messages_room_order on messages (room_id, created_at, id)"
   );
+  // The retention sweep looks up expired messages across all sessions.
+  await run(
+    "create index if not exists messages_created on messages (created_at)"
+  );
   await run(
     "create unique index if not exists messages_client_id on messages (room_id, client_id) where client_id is not null"
   );

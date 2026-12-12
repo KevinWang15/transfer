@@ -99,11 +99,6 @@ async function insertMessage(
   }
 
   const message = serializeMessage(row);
-  try {
-    await pruneRoom(roomId, { io });
-  } catch (error) {
-    console.error("failed to prune messages", error);
-  }
   io.to(roomChannel(roomId)).emit(SOCKET_EVENTS.messageCreated, message);
   return message;
 }
@@ -151,24 +146,19 @@ export async function clearRoom(roomId, { io }) {
   io.to(roomChannel(roomId)).emit(SOCKET_EVENTS.roomCleared, {});
 }
 
-async function pruneRoom(roomId, { io } = {}, now = Date.now()) {
-  const cutoff = now - config.retention.ttl * 1000;
-  const rows = await all(
-    "select id, blob_id, created_at from messages where room_id = ? order by created_at asc, id asc",
-    [roomId]
+// Deletes messages older than the retention time, telling open sessions.
+async function pruneExpiredMessages({ io }, now = Date.now()) {
+  const expired = await all(
+    "select id, room_id, blob_id from messages where created_at < ?",
+    [now - config.retention.ttl * 1000]
   );
-  const excess = Math.max(0, rows.length - config.retention.maxMessages);
-  const expired = rows.filter((row) => row.created_at < cutoff).length;
-  const doomed = rows.slice(0, Math.max(excess, expired));
-
-  for (const row of doomed) {
+  for (const row of expired) {
     await run("delete from messages where id = ?", [row.id]);
-    io?.to(roomChannel(roomId)).emit(SOCKET_EVENTS.messageDeleted, {
+    io?.to(roomChannel(row.room_id)).emit(SOCKET_EVENTS.messageDeleted, {
       id: row.id,
     });
   }
-  if (doomed.some((row) => row.blob_id)) await collectGarbage();
-  return doomed.length;
+  if (expired.some((row) => row.blob_id)) await collectGarbage();
 }
 
 export function startPeriodicPrune({ getIo }) {
@@ -177,10 +167,7 @@ export function startPeriodicPrune({ getIo }) {
     if (pruning) return;
     pruning = true;
     try {
-      const rooms = await all("select distinct room_id from messages");
-      for (const { room_id: roomId } of rooms) {
-        await pruneRoom(roomId, { io: getIo() });
-      }
+      await pruneExpiredMessages({ io: getIo() });
       if (await pruneIdleRooms()) await collectGarbage();
     } catch (error) {
       console.error("failed to prune messages", error?.stack || error);

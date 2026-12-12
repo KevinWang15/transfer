@@ -118,7 +118,6 @@ api.use((request, response, next) => {
 api.get("/config", (request, response) => {
   response.json({
     retention: {
-      maxMessages: config.retention.maxMessages,
       ttl: config.retention.ttl,
       emptySessionTtl: config.retention.emptySessionTtl,
     },

@@ -360,9 +360,25 @@ try {
     "resume banner"
   );
   await desktop.evaluate(sampleFilesScript);
+  // The page records the first progress it shows: a fast local upload can
+  // finish between two polls.
+  await desktop.evaluate(`(() => {
+    window.__resumedAt = 0;
+    const record = () => {
+      const value = ${uploadPercent};
+      if (value > 0 && !window.__resumedAt) window.__resumedAt = value;
+    };
+    new MutationObserver(record).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["aria-valuenow"],
+    });
+    return true;
+  })()`);
   await addFiles(desktop, [["pattern", resumeFile.size, resumeFile.name]]);
   const resumedAt = await desktop.waitFor(
-    `(() => { const value = ${uploadPercent}; return value > 0 ? value : false; })()`,
+    "window.__resumedAt || false",
     "resumed progress",
     30000
   );

@@ -285,8 +285,8 @@ to 12 MiB are decrypted for inline previews.
 
 ## Retention and storage
 
-Transfer is for moving files, not storing them. It keeps the newest 100 items
-in each session for up to three days. A session with no messages that nobody
+Transfer is for moving files, not storing them. Messages and files are deleted
+three days after they're sent. A session with no messages that nobody
 opens for seven days is deleted, and the server keeps no record of it. A device
 that remembers the session sets it up again with the same password the next
 time it opens, and says so. Anyone else who opens its link sees that the
@@ -360,7 +360,6 @@ The credentials need `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and
 | `BASE_PATH`                       |            — | Path the app is served under; set as a build argument (see above) |
 | `TRUST_PROXY`                     |      `false` | Proxies to trust for client addresses: hop count (`1`) or list    |
 | `ALLOWED_ORIGINS`                 |            — | Extra origins allowed to call the browser API (comma-separated)   |
-| `MESSAGE_RETENTION_COUNT`         |        `100` | Items kept per session                                            |
 | `MESSAGE_RETENTION_SECONDS`       |     `259200` | Maximum item age                                                  |
 | `EMPTY_SESSION_TTL_SECONDS`       |     `604800` | Time without visits before a session with no messages is deleted  |
 | `MESSAGE_PRUNE_INTERVAL_SECONDS`  |         `60` | Retention sweep interval                                          |

@@ -453,10 +453,11 @@ test("encrypted chunked uploads assemble, download, and delete", async (t) => {
   await assert.rejects(fs.access(chunkDirectory));
 });
 
-test("repeated wrong passwords are rate limited and retention caps history", async (t) => {
+test("repeated wrong passwords are rate limited and messages expire by age", async (t) => {
   const server = await startServer({
     AUTH_MAX_FAILURES: "3",
-    MESSAGE_RETENTION_COUNT: "2",
+    MESSAGE_RETENTION_SECONDS: "6",
+    MESSAGE_PRUNE_INTERVAL_SECONDS: "1",
   });
   t.after(() => server.close());
   const api = client(server.base);
@@ -475,30 +476,34 @@ test("repeated wrong passwords are rate limited and retention caps history", asy
   assert.equal(limited.data.code, "TOO_MANY_ATTEMPTS");
   assert.ok(Number(limited.headers.get("retry-after")) > 0);
 
+  // Every message is kept until it's older than the retention time; there
+  // is no limit on how many a session holds.
   const other = await createSession(api, "limits-room-2");
-  for (let index = 0; index < 3; index += 1) {
-    await api("POST", `rooms/${other.roomId}/messages`, {
+  const history = async () =>
+    (await api("GET", `rooms/${other.roomId}/messages`, { token: other.token }))
+      .data.messages;
+  for (let index = 0; index < 150; index += 1) {
+    const posted = await api("POST", `rooms/${other.roomId}/messages`, {
       token: other.token,
       json: {
         clientId: `message-${index}-abc`,
         envelope: await sealMessage(other.messageKey, other.roomId, { index }),
       },
     });
+    assert.equal(posted.status, 201);
   }
-  const { messages } = (
-    await api("GET", `rooms/${other.roomId}/messages`, { token: other.token })
-  ).data;
-  assert.deepEqual(
-    await Promise.all(
-      messages.map(
-        async (message) =>
-          (
-            await openMessage(other.messageKey, other.roomId, message.envelope)
-          ).index
-      )
-    ),
-    [1, 2]
+  const kept = await history();
+  assert.equal(kept.length, 150);
+  assert.equal(
+    (await openMessage(other.messageKey, other.roomId, kept[0].envelope)).index,
+    0,
+    "the oldest is still there"
   );
+  const deadline = Date.now() + 15000;
+  while ((await history()).length) {
+    assert.ok(Date.now() < deadline, "expired messages are deleted");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
   assert.ok(messageKey);
 });
 
